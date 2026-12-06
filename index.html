@@ -1,0 +1,1703 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>PL-880 SWL • Shortwave Guide</title>
+
+  <!-- iOS Safari Progressive Web App (Add to Home Screen) Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PL-880 SWL" />
+  <meta name="theme-color" content="#090e1a" />
+  <meta name="description" content="Live English shortwave broadcast guide for Tecsun PL-880 with GPS target filtering and propagation modeling." />
+
+  <!-- Dynamic Apple Touch Icon & Favicon placeholders (populated via JS canvas from bespoke SVG) -->
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="" />
+  <link id="favicon-icon" rel="icon" type="image/png" href="" />
+
+  <!-- Tailwind CSS & Google Fonts -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            chassis: '#090e1a',
+            panel: '#111827',
+            card: '#161f33',
+            lcd: {
+              bg: '#1c1507',
+              amber: '#fbbf24',
+              glow: '#f59e0b',
+              dim: '#78350f',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom Tecsun PL-880 inspired LCD glow & iOS safe-area handling */
+    body {
+      background-color: #090e1a;
+      color: #f1f5f9;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    .lcd-screen {
+      background: linear-gradient(180deg, #241906 0%, #171004 100%);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.8), 0 0 14px rgba(245, 158, 11, 0.12);
+    }
+
+    .lcd-text {
+      color: #fbbf24;
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.45);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom Range Slider for Time Scrubbing */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 22px;
+      width: 22px;
+      border-radius: 50%;
+      background: #fbbf24;
+      border: 2px solid #090e1a;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.6);
+      margin-top: -9px;
+    }
+
+    /* Subtle custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090e1a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Sticky Top Bar: Tecsun PL-880 Dual Clock & GPS Status -->
+  <header class="sticky top-0 z-30 bg-[#090e1a]/95 backdrop-blur-md border-b border-slate-800/80 px-4 py-3">
+    <div class="max-w-3xl mx-auto flex flex-col gap-2.5">
+      
+      <!-- Top Row: Brand Badge + Dual Clocks -->
+      <div class="flex items-center justify-between gap-2">
+        <button id="open-icon-modal-btn" type="button" class="flex items-center gap-2.5 text-left group focus:outline-none" title="View Home Screen Icon & Install Guide">
+          <div id="header-icon-slot" class="w-10 h-10 rounded-xl overflow-hidden shadow-md ring-1 ring-amber-400/40 shrink-0 group-active:scale-95 transition-transform">
+            <!-- Inline mini SVG preview rendered immediately -->
+            <svg viewBox="0 0 512 512" class="w-full h-full">
+              <defs>
+                <linearGradient id="bgGradMini" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#0f172a"/>
+                  <stop offset="100%" stop-color="#060913"/>
+                </linearGradient>
+                <linearGradient id="lcdGradMini" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#3a2505"/>
+                  <stop offset="100%" stop-color="#1e1302"/>
+                </linearGradient>
+              </defs>
+              <rect width="512" height="512" rx="112" fill="url(#bgGradMini)"/>
+              <path d="M 56 165 Q 256 75 456 165" fill="none" stroke="#38bdf8" stroke-width="10" stroke-dasharray="14 12" opacity="0.85"/>
+              <path d="M 110 245 Q 185 135 256 125 Q 327 135 402 245" fill="none" stroke="#fbbf24" stroke-width="12" stroke-linecap="round"/>
+              <rect x="64" y="255" width="384" height="175" rx="28" fill="url(#lcdGradMini)" stroke="#f59e0b" stroke-width="8"/>
+              <text x="256" y="362" font-family="monospace" font-weight="800" font-size="96" fill="#fbbf24" text-anchor="middle">9580</text>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-base tracking-tight text-white">PL-880 SWL</span>
+              <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">ENG</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-tight">Shortwave Program Guide</p>
+          </div>
+        </button>
+
+        <!-- Dual Clock Readout (UTC + Local) -->
+        <div class="flex items-center gap-2">
+          <div class="lcd-screen px-2.5 py-1.5 rounded-lg text-right">
+            <div class="text-[9px] font-mono uppercase tracking-wider text-amber-400/70 leading-none mb-0.5">UTC (EiBi)</div>
+            <div id="utc-clock" class="font-mono font-bold text-sm sm:text-base lcd-text leading-none">--:--</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-lg text-right">
+            <div class="text-[9px] font-mono uppercase tracking-wider text-slate-400 leading-none mb-0.5">Local</div>
+            <div id="local-clock" class="font-mono font-semibold text-sm sm:text-base text-slate-200 leading-none">--:--</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Second Row: GPS Location Pill + Refresh Schedule Button -->
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <button id="location-btn" type="button" class="flex items-center gap-1.5 bg-slate-900/90 hover:bg-slate-800 active:scale-[0.99] border border-slate-700/80 rounded-full px-3 py-1.5 text-slate-200 truncate transition">
+          <span id="gps-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+          <span id="location-label" class="truncate font-medium">Locating GPS...</span>
+          <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </button>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span id="db-status-badge" class="hidden sm:inline-block text-[11px] font-mono text-slate-400"></span>
+          <button id="refresh-db-btn" type="button" class="flex items-center gap-1 bg-slate-900 hover:bg-slate-800 active:scale-95 border border-slate-700/80 rounded-full px-2.5 py-1.5 text-slate-300 transition" title="Sync latest EiBi shortwave schedule">
+            <svg id="refresh-icon" class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            <span id="season-tag" class="font-mono text-[11px] font-semibold">B26</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 pt-3 pb-10 flex flex-col gap-3.5">
+
+    <!-- Loading / Status Banner (shown during initial EiBi fetch or offline notice) -->
+    <div id="status-banner" class="hidden rounded-xl bg-slate-900/90 border border-amber-500/30 px-3.5 py-2.5 text-xs text-slate-300 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span id="status-spinner" class="w-3.5 h-3.5 border-2 border-amber-400 border-t-transparent rounded-full animate-spin shrink-0"></span>
+        <span id="status-text">Fetching live EiBi shortwave schedule...</span>
+      </div>
+      <button id="dismiss-banner-btn" type="button" class="text-slate-400 hover:text-white px-1">✕</button>
+    </div>
+
+    <!-- Filter & Time Control Panel -->
+    <section class="bg-[#111827] border border-slate-800 rounded-2xl p-3.5 flex flex-col gap-3 shadow-lg">
+      
+      <!-- Target Audience Toggle ("Targeted at My Area" vs "All English Worldwide") -->
+      <div class="flex items-center justify-between gap-2 bg-slate-950/70 p-1 rounded-xl border border-slate-800/80">
+        <button id="filter-targeted-btn" type="button" class="flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 bg-amber-500 text-slate-950 shadow">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          <span>Targeted at My Area</span>
+        </button>
+        <button id="filter-worldwide-btn" type="button" class="flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 transition flex items-center justify-center gap-1.5">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <span>All English Worldwide</span>
+        </button>
+      </div>
+
+      <!-- Time Window Tabs: On Air Now | Starting Next Hour | Time Scrub -->
+      <div class="grid grid-cols-3 gap-1.5">
+        <button id="mode-now-btn" type="button" class="py-2 px-2 rounded-xl text-xs font-semibold border transition bg-slate-800 border-amber-400/60 text-amber-300">
+          On Air Now
+        </button>
+        <button id="mode-next-btn" type="button" class="py-2 px-2 rounded-xl text-xs font-medium border transition bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200">
+          Next Hour
+        </button>
+        <button id="mode-scrub-btn" type="button" class="py-2 px-2 rounded-xl text-xs font-medium border transition bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200">
+          Time Scrub
+        </button>
+      </div>
+
+      <!-- Interactive Time Scrub Drawer (Visible when Time Scrub is selected) -->
+      <div id="time-scrub-drawer" class="hidden bg-slate-950/80 border border-slate-800 rounded-xl p-3 flex flex-col gap-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400">Preview Offset: <strong id="scrub-offset-label" class="text-amber-300 font-mono">+0.0h (Live)</strong></span>
+          <button id="reset-scrub-btn" type="button" class="text-amber-400 hover:underline font-medium">Reset to Live</button>
+        </div>
+        <input id="time-scrub-slider" type="range" min="-360" max="720" step="15" value="0" class="w-full" />
+        <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
+          <span>-6h</span>
+          <span id="scrub-preview-time" class="text-slate-200 font-semibold">Target: --:-- UTC (--:-- Local)</span>
+          <span>+12h</span>
+        </div>
+      </div>
+
+      <!-- Search & Sort Row -->
+      <div class="flex flex-col sm:flex-row gap-2">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <input id="search-input" type="search" placeholder="Search station, country, or kHz (e.g. BBC, 9580)..." class="w-full bg-slate-950 border border-slate-800 focus:border-amber-400/70 focus:outline-none rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-slate-100 placeholder-slate-500" />
+        </div>
+        <select id="sort-select" aria-label="Sort broadcasts" class="bg-slate-950 border border-slate-800 focus:border-amber-400/70 focus:outline-none rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-200 font-medium">
+          <option value="signal">Sort: Best Signal</option>
+          <option value="freq">Sort: Frequency (kHz)</option>
+          <option value="ending">Sort: Ending Soon</option>
+        </select>
+      </div>
+
+      <!-- Active Region Chips Summary -->
+      <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5 border-t border-slate-800/70">
+        <div class="truncate">
+          <span>Matched Beams: </span>
+          <span id="matched-beams-text" class="text-slate-200 font-medium">North America, Global</span>
+        </div>
+        <div class="shrink-0 font-mono">
+          <span id="result-count" class="text-amber-400 font-bold">0</span> stations
+        </div>
+      </div>
+    </section>
+
+    <!-- Broadcast Program Cards List -->
+    <section id="cards-container" class="flex flex-col gap-3" aria-live="polite">
+      <!-- Populated dynamically by JavaScript -->
+    </section>
+
+  </main>
+
+  <!-- Manual Location / GPS Override Modal -->
+  <div id="location-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="bg-[#111827] border border-slate-700 rounded-2xl w-full max-w-md p-5 flex flex-col gap-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">Receiver Location (GPS)</h2>
+        <button id="close-location-modal" type="button" class="text-slate-400 hover:text-white p-1">✕</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Your coordinates determine which shortwave antenna beams are targeted at you and calculate great-circle distance &amp; solar path propagation.
+      </p>
+
+      <button id="use-gps-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <span>Detect Current iPhone/iPad GPS</span>
+      </button>
+
+      <div class="border-t border-slate-800 pt-3 flex flex-col gap-2.5">
+        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Or Select Quick Preset / Coordinates</span>
+        <div class="grid grid-cols-2 gap-1.5 text-xs">
+          <button type="button" class="preset-loc-btn bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-lg py-2 px-2.5 text-left text-slate-200" data-lat="44.98" data-lon="-93.26" data-name="Minneapolis, US">🇺🇸 Minneapolis, US</button>
+          <button type="button" class="preset-loc-btn bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-lg py-2 px-2.5 text-left text-slate-200" data-lat="40.71" data-lon="-74.01" data-name="New York, US">🇺🇸 New York, US</button>
+          <button type="button" class="preset-loc-btn bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-lg py-2 px-2.5 text-left text-slate-200" data-lat="34.05" data-lon="-118.24" data-name="Los Angeles, US">🇺🇸 Los Angeles, US</button>
+          <button type="button" class="preset-loc-btn bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-lg py-2 px-2.5 text-left text-slate-200" data-lat="51.51" data-lon="-0.13" data-name="London, UK">🇬🇧 London, UK</button>
+          <button type="button" class="preset-loc-btn bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-lg py-2 px-2.5 text-left text-slate-200" data-lat="-33.87" data-lon="151.21" data-name="Sydney, AU">🇦🇺 Sydney, AU</button>
+          <button type="button" class="preset-loc-btn bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-lg py-2 px-2.5 text-left text-slate-200" data-lat="35.68" data-lon="139.69" data-name="Tokyo, JP">🇯🇵 Tokyo, JP</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 mt-1">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Latitude</label>
+            <input id="manual-lat" type="number" step="0.01" placeholder="44.98" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Longitude</label>
+            <input id="manual-lon" type="number" step="0.01" placeholder="-93.26" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white" />
+          </div>
+        </div>
+        <button id="save-manual-loc-btn" type="button" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition">
+          Apply Coordinates
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS Home Screen Icon Preview & Install Instructions Modal -->
+  <div id="icon-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="bg-[#111827] border border-slate-700 rounded-2xl w-full max-w-md p-5 flex flex-col gap-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">iPhone &amp; iPad App Icon</h2>
+        <button id="close-icon-modal" type="button" class="text-slate-400 hover:text-white p-1">✕</button>
+      </div>
+
+      <div class="flex flex-col items-center gap-3 py-2">
+        <div class="w-28 h-28 rounded-[26px] overflow-hidden shadow-2xl ring-2 ring-amber-400/50 bg-[#090e1a]">
+          <img id="modal-icon-preview" alt="PL-880 SWL App Icon" class="w-full h-full object-cover" />
+        </div>
+        <span class="text-xs font-semibold text-slate-200">PL-880 SWL</span>
+      </div>
+
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-300 space-y-2 leading-relaxed">
+        <p class="font-semibold text-amber-300">How to install as an app on iOS Safari:</p>
+        <ol class="list-decimal list-inside space-y-1 text-slate-300">
+          <li>Open your GitHub Pages URL in <strong>Safari</strong> on your iPhone or iPad.</li>
+          <li>Tap the <strong>Share</strong> button <span class="inline-block px-1.5 py-0.5 bg-slate-800 rounded text-[11px] font-mono">⍐</span> at the bottom (or top-right on iPad).</li>
+          <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+          <li>Tap <strong>Add</strong>—this custom Tecsun amber dial icon will appear on your home screen.</li>
+        </ol>
+      </div>
+
+      <button id="close-icon-modal-bottom" type="button" class="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-semibold text-sm">
+        Got It
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. CUSTOM SVG APP ICON GENERATOR (APPLE-TOUCH-ICON & FAVICON)
+     * Renders a bespoke Tecsun PL-880 backlit amber LCD & skywave icon onto an
+     * offscreen HTML5 Canvas and assigns the high-res PNG data URL to iOS meta tags.
+     * ============================================================================
+     */
+    function generateAppIcons() {
+      const svgMarkup = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+          <defs>
+            <linearGradient id="chassisGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#11192c"/>
+              <stop offset="55%" stop-color="#090e1a"/>
+              <stop offset="100%" stop-color="#04070d"/>
+            </linearGradient>
+            <linearGradient id="lcdBacklight" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#452b06"/>
+              <stop offset="50%" stop-color="#291903"/>
+              <stop offset="100%" stop-color="#1a1002"/>
+            </linearGradient>
+            <linearGradient id="skywaveGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.2"/>
+              <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.95"/>
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.2"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Background (full square for iOS icon mask) -->
+          <rect width="512" height="512" fill="url(#chassisGrad)"/>
+
+          <!-- Subtle radio speaker grille dots in upper corners -->
+          <g fill="#334155" opacity="0.45">
+            <circle cx="72" cy="72" r="4"/><circle cx="92" cy="72" r="4"/><circle cx="112" cy="72" r="4"/>
+            <circle cx="72" cy="92" r="4"/><circle cx="92" cy="92" r="4"/><circle cx="112" cy="92" r="4"/>
+            <circle cx="400" cy="72" r="4"/><circle cx="420" cy="72" r="4"/><circle cx="440" cy="72" r="4"/>
+            <circle cx="400" cy="92" r="4"/><circle cx="420" cy="92" r="4"/><circle cx="440" cy="92" r="4"/>
+          </g>
+
+          <!-- Ionosphere Layer Curve -->
+          <path d="M 48 158 Q 256 64 464 158" fill="none" stroke="url(#skywaveGrad)" stroke-width="8" stroke-dasharray="14 10" stroke-linecap="round"/>
+          <text x="256" y="86" font-family="monospace" font-weight="700" font-size="22" fill="#7dd3fc" text-anchor="middle" letter-spacing="4" opacity="0.9">IONOSPHERE</text>
+
+          <!-- Skywave Bounce Arc (Transmitter -> Ionosphere -> PL-880) -->
+          <path d="M 102 238 Q 178 130 256 120 Q 334 130 410 238" fill="none" stroke="#fbbf24" stroke-width="10" stroke-linecap="round"/>
+          <circle cx="102" cy="238" r="10" fill="#fbbf24"/>
+          <circle cx="410" cy="238" r="10" fill="#38bdf8"/>
+          <circle cx="256" cy="120" r="9" fill="#fef08a"/>
+
+          <!-- Tecsun PL-880 Amber Backlit LCD Bezel -->
+          <rect x="46" y="256" width="420" height="196" rx="28" fill="#050811" stroke="#334155" stroke-width="4"/>
+          <rect x="58" y="268" width="396" height="172" rx="20" fill="url(#lcdBacklight)" stroke="#f59e0b" stroke-width="5"/>
+
+          <!-- LCD Top Status Indicators -->
+          <text x="84" y="302" font-family="monospace" font-weight="700" font-size="22" fill="#fbbf24" opacity="0.85">SW • 31m</text>
+          <text x="428" y="302" font-family="monospace" font-weight="700" font-size="22" fill="#fbbf24" text-anchor="end" opacity="0.85">AM SYNC</text>
+
+          <!-- Main Frequency Readout -->
+          <text x="242" y="388" font-family="monospace" font-weight="800" font-size="98" fill="#fbbf24" text-anchor="middle" letter-spacing="-2">9580</text>
+          <text x="428" y="388" font-family="monospace" font-weight="700" font-size="28" fill="#f59e0b" text-anchor="end">kHz</text>
+
+          <!-- Signal Strength Meter Bars at Bottom of LCD -->
+          <g fill="#fbbf24">
+            <rect x="84" y="410" width="24" height="12" rx="3"/>
+            <rect x="116" y="410" width="24" height="12" rx="3"/>
+            <rect x="148" y="410" width="24" height="12" rx="3"/>
+            <rect x="180" y="410" width="24" height="12" rx="3"/>
+            <rect x="212" y="410" width="24" height="12" rx="3"/>
+            <rect x="244" y="410" width="24" height="12" rx="3"/>
+            <rect x="276" y="410" width="24" height="12" rx="3"/>
+            <rect x="308" y="410" width="24" height="12" rx="3" opacity="0.35"/>
+            <rect x="340" y="410" width="24" height="12" rx="3" opacity="0.35"/>
+          </g>
+          <text x="428" y="421" font-family="monospace" font-weight="700" font-size="18" fill="#fbbf24" text-anchor="end" opacity="0.8">PL-880</text>
+        </svg>
+      `;
+
+      const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+      const img = new Image();
+
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = 512;
+          canvas.height = 512;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, 512, 512);
+          const pngDataUrl = canvas.toDataURL('image/png');
+
+          const appleLink = document.getElementById('apple-touch-icon');
+          const favLink = document.getElementById('favicon-icon');
+          const modalImg = document.getElementById('modal-icon-preview');
+
+          if (appleLink) appleLink.href = pngDataUrl;
+          if (favLink) favLink.href = pngDataUrl;
+          if (modalImg) modalImg.src = pngDataUrl;
+        } catch (err) {
+          console.warn('Canvas icon render fallback:', err);
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      };
+      img.src = url;
+    }
+
+    /**
+     * ============================================================================
+     * 2. GEOGRAPHIC DICTIONARIES: ITU COUNTRIES, TRANSMITTER SITES & EIBI TARGETS
+     * ============================================================================
+     */
+    const ITU_COUNTRIES = {
+      'USA': { name: 'United States', flag: '🇺🇸', lat: 39.8, lon: -98.5 },
+      'CAN': { name: 'Canada', flag: '🇨🇦', lat: 45.4, lon: -75.7 },
+      'G':   { name: 'United Kingdom', flag: '🇬🇧', lat: 51.5, lon: -0.1 },
+      'D':   { name: 'Germany', flag: '🇩🇪', lat: 52.5, lon: 13.4 },
+      'F':   { name: 'France', flag: '🇫🇷', lat: 47.0, lon: 2.0 },
+      'ROU': { name: 'Romania', flag: '🇷🇴', lat: 44.4, lon: 26.1 },
+      'BUL': { name: 'Bulgaria', flag: '🇧🇬', lat: 42.7, lon: 23.3 },
+      'E':   { name: 'Spain', flag: '🇪🇸', lat: 40.4, lon: -3.7 },
+      'I':   { name: 'Italy', flag: '🇮🇹', lat: 41.9, lon: 12.5 },
+      'CVA': { name: 'Vatican City', flag: '🇻🇦', lat: 41.9, lon: 12.45 },
+      'HOL': { name: 'Netherlands', flag: '🇳🇱', lat: 52.3, lon: 4.9 },
+      'S':   { name: 'Sweden', flag: '🇸🇪', lat: 59.3, lon: 18.1 },
+      'NOR': { name: 'Norway', flag: '🇳🇴', lat: 59.9, lon: 10.7 },
+      'FIN': { name: 'Finland', flag: '🇫🇮', lat: 60.2, lon: 24.9 },
+      'AUT': { name: 'Austria', flag: '🇦🇹', lat: 48.2, lon: 16.4 },
+      'SUI': { name: 'Switzerland', flag: '🇨🇭', lat: 46.9, lon: 7.4 },
+      'CZE': { name: 'Czechia', flag: '🇨🇿', lat: 50.1, lon: 14.4 },
+      'SVK': { name: 'Slovakia', flag: '🇸🇰', lat: 48.1, lon: 17.1 },
+      'POL': { name: 'Poland', flag: '🇵🇱', lat: 52.2, lon: 21.0 },
+      'HNG': { name: 'Hungary', flag: '🇭🇺', lat: 47.5, lon: 19.0 },
+      'GRC': { name: 'Greece', flag: '🇬🇷', lat: 37.9, lon: 23.7 },
+      'TUR': { name: 'Turkey', flag: '🇹🇷', lat: 39.9, lon: 32.8 },
+      'RUS': { name: 'Russia', flag: '🇷🇺', lat: 55.7, lon: 37.6 },
+      'UKR': { name: 'Ukraine', flag: '🇺🇦', lat: 50.4, lon: 30.5 },
+      'BLR': { name: 'Belarus', flag: '🇧🇾', lat: 53.9, lon: 27.6 },
+      'CHN': { name: 'China', flag: '🇨🇳', lat: 39.9, lon: 116.4 },
+      'TWN': { name: 'Taiwan', flag: '🇹🇼', lat: 25.0, lon: 121.5 },
+      'J':   { name: 'Japan', flag: '🇯🇵', lat: 35.7, lon: 139.7 },
+      'KOR': { name: 'South Korea', flag: '🇰🇷', lat: 37.5, lon: 127.0 },
+      'KRE': { name: 'North Korea', flag: '🇰🇵', lat: 39.0, lon: 125.7 },
+      'IND': { name: 'India', flag: '🇮🇳', lat: 28.6, lon: 77.2 },
+      'PAK': { name: 'Pakistan', flag: '🇵🇰', lat: 33.7, lon: 73.0 },
+      'BGD': { name: 'Bangladesh', flag: '🇧🇩', lat: 23.8, lon: 90.4 },
+      'THA': { name: 'Thailand', flag: '🇹🇭', lat: 13.7, lon: 100.5 },
+      'VTN': { name: 'Vietnam', flag: '🇻🇳', lat: 21.0, lon: 105.8 },
+      'INS': { name: 'Indonesia', flag: '🇮🇩', lat: -6.2, lon: 106.8 },
+      'MLA': { name: 'Malaysia', flag: '🇲🇾', lat: 3.1, lon: 101.7 },
+      'SNG': { name: 'Singapore', flag: '🇸🇬', lat: 1.3, lon: 103.8 },
+      'PHL': { name: 'Philippines', flag: '🇵🇭', lat: 14.6, lon: 121.0 },
+      'MNG': { name: 'Mongolia', flag: '🇲🇳', lat: 47.9, lon: 106.9 },
+      'UZB': { name: 'Uzbekistan', flag: '🇺🇿', lat: 41.3, lon: 69.2 },
+      'KAZ': { name: 'Kazakhstan', flag: '🇰🇿', lat: 51.1, lon: 71.4 },
+      'TJK': { name: 'Tajikistan', flag: '🇹🇯', lat: 38.5, lon: 68.8 },
+      'ARM': { name: 'Armenia', flag: '🇦🇲', lat: 40.2, lon: 44.5 },
+      'IRN': { name: 'Iran', flag: '🇮🇷', lat: 35.7, lon: 51.4 },
+      'ARS': { name: 'Saudi Arabia', flag: '🇸🇦', lat: 24.7, lon: 46.7 },
+      'UAE': { name: 'United Arab Emirates', flag: '🇦🇪', lat: 24.4, lon: 54.4 },
+      'KWT': { name: 'Kuwait', flag: '🇰🇼', lat: 29.3, lon: 47.9 },
+      'OMA': { name: 'Oman', flag: '🇴🇲', lat: 23.6, lon: 58.5 },
+      'ISR': { name: 'Israel', flag: '🇮🇱', lat: 31.8, lon: 35.2 },
+      'EGY': { name: 'Egypt', flag: '🇪🇬', lat: 30.0, lon: 31.2 },
+      'ALG': { name: 'Algeria', flag: '🇩🇿', lat: 36.7, lon: 3.0 },
+      'MRC': { name: 'Morocco', flag: '🇲🇦', lat: 34.0, lon: -6.8 },
+      'TUN': { name: 'Tunisia', flag: '🇹🇳', lat: 36.8, lon: 10.2 },
+      'NIG': { name: 'Nigeria', flag: '🇳🇬', lat: 9.0, lon: 7.5 },
+      'GHA': { name: 'Ghana', flag: '🇬🇭', lat: 5.6, lon: -0.2 },
+      'ETH': { name: 'Ethiopia', flag: '🇪🇹', lat: 9.0, lon: 38.7 },
+      'KEN': { name: 'Kenya', flag: '🇰🇪', lat: -1.3, lon: 36.8 },
+      'TZA': { name: 'Tanzania', flag: '🇹🇿', lat: -6.8, lon: 39.2 },
+      'AFS': { name: 'South Africa', flag: '🇿🇦', lat: -25.7, lon: 28.2 },
+      'BOT': { name: 'Botswana', flag: '🇧🇼', lat: -24.6, lon: 25.9 },
+      'MDG': { name: 'Madagascar', flag: '🇲🇬', lat: -18.9, lon: 47.5 },
+      'ASC': { name: 'Ascension Island', flag: '🇸🇭', lat: -7.9, lon: -14.4 },
+      'STP': { name: 'São Tomé & Príncipe', flag: '🇸🇹', lat: 0.3, lon: 6.7 },
+      'AUS': { name: 'Australia', flag: '🇦🇺', lat: -25.3, lon: 133.8 },
+      'NZL': { name: 'New Zealand', flag: '🇳🇿', lat: -41.3, lon: 174.8 },
+      'GUM': { name: 'Guam', flag: '🇬🇺', lat: 13.4, lon: 144.8 },
+      'MRA': { name: 'Northern Mariana Is.', flag: '🇲🇵', lat: 15.2, lon: 145.7 },
+      'PLW': { name: 'Palau', flag: '🇵🇼', lat: 7.5, lon: 134.6 },
+      'PNG': { name: 'Papua New Guinea', flag: '🇵🇬', lat: -9.4, lon: 147.2 },
+      'SLM': { name: 'Solomon Islands', flag: '🇸🇧', lat: -9.4, lon: 160.0 },
+      'VUT': { name: 'Vanuatu', flag: '🇻🇺', lat: -17.7, lon: 168.3 },
+      'CUB': { name: 'Cuba', flag: '🇨🇺', lat: 23.1, lon: -82.4 },
+      'MEX': { name: 'Mexico', flag: '🇲🇽', lat: 19.4, lon: -99.1 },
+      'B':   { name: 'Brazil', flag: '🇧🇷', lat: -15.8, lon: -47.9 },
+      'ARG': { name: 'Argentina', flag: '🇦🇷', lat: -34.6, lon: -58.4 },
+      'CHL': { name: 'Chile', flag: '🇨🇱', lat: -33.4, lon: -70.6 },
+      'CLM': { name: 'Colombia', flag: '🇨🇴', lat: 4.7, lon: -74.1 },
+      'PRU': { name: 'Peru', flag: '🇵🇪', lat: -12.0, lon: -77.0 },
+      'EQA': { name: 'Ecuador', flag: '🇪🇨', lat: -0.2, lon: -78.5 },
+      'VEN': { name: 'Venezuela', flag: '🇻🇪', lat: 10.5, lon: -66.9 },
+      'ATN': { name: 'Bonaire / Antilles', flag: '🇧🇶', lat: 12.2, lon: -68.3 },
+      'GUF': { name: 'French Guiana', flag: '🇬🇫', lat: 4.9, lon: -52.3 }
+    };
+
+    // Common EiBi Transmitter Site Suffixes (found in Remarks like "/w" or "/o")
+    const RELAY_SITES = {
+      '/w':  { name: 'Woofferton, UK', lat: 52.31, lon: -2.71 },
+      '/s':  { name: 'Sackville / Relay', lat: 45.89, lon: -64.37 },
+      '/o':  { name: 'Okeechobee, FL (WRMI)', lat: 27.46, lon: -80.93 },
+      '/g':  { name: 'Greenville, NC', lat: 35.47, lon: -77.20 },
+      '/t':  { name: 'Tinang, Philippines', lat: 15.37, lon: 120.62 },
+      '/k':  { name: 'Kranji, Singapore', lat: 1.42, lon: 103.73 },
+      '/m':  { name: 'Meyerton, South Africa', lat: -26.55, lon: 28.01 },
+      '/y':  { name: 'Yerevan / Gavar, Armenia', lat: 40.35, lon: 45.12 },
+      '/i':  { name: 'Issoudun, France', lat: 46.95, lon: 1.99 },
+      '/n':  { name: 'Nauen, Germany', lat: 52.65, lon: 12.91 },
+      '/b':  { name: 'Biblis / Lampertheim, DE', lat: 49.68, lon: 8.45 },
+      '/r':  { name: 'Kostinbrod, Bulgaria', lat: 42.81, lon: 23.21 },
+      '/a':  { name: 'Ascension Island', lat: -7.95, lon: -14.37 },
+      '/d':  { name: 'Al-Dhabbaya, UAE', lat: 24.18, lon: 54.23 },
+      '/u':  { name: 'Udon Thani, Thailand', lat: 17.41, lon: 102.78 },
+      '/v':  { name: 'Vatican / Santa Maria', lat: 42.04, lon: 12.32 },
+      '/c':  { name: 'Cypress / Relay', lat: 35.12, lon: 33.42 },
+      '/e':  { name: 'Emirler, Turkey', lat: 39.42, lon: 32.85 },
+      '/h':  { name: 'Havana / Quivicán, Cuba', lat: 22.82, lon: -82.35 },
+      '/l':  { name: 'Talata-Volonondry, MG', lat: -18.75, lon: 47.62 },
+      '/p':  { name: 'Pinheira / São Tomé', lat: 0.30, lon: 6.72 },
+      '/z':  { name: 'Rangitaiki, New Zealand', lat: -38.85, lon: 176.42 }
+    };
+
+    // Human-readable EiBi Target Region Labels
+    const TARGET_LABELS = {
+      'NAm': 'North America',
+      'ENA': 'Eastern North America',
+      'WNA': 'Western North America',
+      'CNA': 'Central North America',
+      'Car': 'Caribbean',
+      'CAm': 'Central America',
+      'SAm': 'South America',
+      'Eu':  'Europe',
+      'WEu': 'Western Europe',
+      'EEu': 'Eastern Europe',
+      'NEu': 'Northern Europe',
+      'SEu': 'Southern Europe',
+      'CEu': 'Central Europe',
+      'Af':  'Africa',
+      'NAf': 'North Africa',
+      'WAf': 'West Africa',
+      'EAf': 'East Africa',
+      'CAf': 'Central Africa',
+      'SAf': 'Southern Africa',
+      'ME':  'Middle East',
+      'As':  'Asia',
+      'SAs': 'South Asia',
+      'SEAs':'Southeast Asia',
+      'EAs': 'East Asia',
+      'CAs': 'Central Asia',
+      'FE':  'Far East',
+      'Oc':  'Oceania / Pacific',
+      'Pac': 'Pacific',
+      'Aus': 'Australia / NZ',
+      'GL':  'Global / Omnidirectional',
+      'ALL': 'Worldwide'
+    };
+
+    /**
+     * ============================================================================
+     * 3. BUILT-IN FALLBACK DATASET (MAJOR ENGLISH BROADCASTS)
+     * Used seamlessly if the device is offline prior to the first EiBi fetch.
+     * ============================================================================
+     */
+    const FALLBACK_SCHEDULE = [
+      { khz: 5950, startUtc: 0, endUtc: 1440, days: '1-7', itu: 'USA', station: 'WRMI Radio Miami Int.', target: 'NAm', remarks: 'Relay Okeechobee FL • English Variety & DX /o', program: 'WRMI English International Stream (Okeechobee, FL)' },
+      { khz: 9395, startUtc: 0, endUtc: 1440, days: '1-7', itu: 'USA', station: 'WRMI Radio Miami Int.', target: 'NAm', remarks: 'Relay Okeechobee FL • English Programs /o', program: 'WRMI North America Beam (Okeechobee, FL)' },
+      { khz: 9955, startUtc: 0, endUtc: 1440, days: '1-7', itu: 'USA', station: 'WRMI Radio Miami Int.', target: 'Car', remarks: 'Relay Okeechobee FL • Americas /o', program: 'WRMI Americas & Caribbean Service' },
+      { khz: 7490, startUtc: 0, endUtc: 1440, days: '1-7', itu: 'USA', station: 'WBCQ The Planet', target: 'NAm', remarks: 'Monticello ME • Free Speech & Music', program: 'WBCQ Monticello Maine Broadcast' },
+      { khz: 12095, startUtc: 480, endUtc: 900, days: '1-7', itu: 'G', station: 'BBC World Service', target: 'Eu', remarks: 'Woofferton /w • World News & Current Affairs', program: 'BBC World Service — Global News & Analysis' },
+      { khz: 15400, startUtc: 720, endUtc: 1080, days: '1-7', itu: 'ASC', station: 'BBC World Service', target: 'WAf', remarks: 'Ascension Island /a • Focus on Africa & World News', program: 'BBC World Service — Atlantic / Africa Beam' },
+      { khz: 9410, startUtc: 1080, endUtc: 1320, days: '1-7', itu: 'G', station: 'BBC World Service', target: 'Eu', remarks: 'Woofferton /w • Evening World Service', program: 'BBC World Service — European Evening' },
+      { khz: 6195, startUtc: 1200, endUtc: 1440, days: '1-7', itu: 'SNG', station: 'BBC World Service', target: 'SEAs', remarks: 'Kranji Singapore /k • Asia-Pacific News', program: 'BBC World Service — Far East & Pacific' },
+      { khz: 13750, startUtc: 900, endUtc: 1315, days: '1-7', itu: 'NZL', station: 'RNZ Pacific', target: 'Pac', remarks: 'Rangitaiki /z • Dateline Pacific & NZ News', program: 'Radio New Zealand Pacific — Live News & Music' },
+      { khz: 9700, startUtc: 600, endUtc: 895, days: '1-7', itu: 'NZL', station: 'RNZ Pacific', target: 'Pac', remarks: 'Rangitaiki /z • Pacific Morning', program: 'Radio New Zealand Pacific — Morning Service' },
+      { khz: 15720, startUtc: 770, endUtc: 895, days: '1-7', itu: 'NZL', station: 'RNZ Pacific', target: 'NAm', remarks: 'Rangitaiki /z • North America Skywave Path', program: 'RNZ Pacific — North America & Pacific Beam' },
+      { khz: 9820, startUtc: 60, endUtc: 120, days: '1-7', itu: 'ROU', station: 'Radio Romania Int.', target: 'NAm', remarks: 'Tiganesti • News, Culture & Romanian Music', program: 'RRI English — North America Evening Program' },
+      { khz: 11850, startUtc: 180, endUtc: 240, days: '1-7', itu: 'ROU', station: 'Radio Romania Int.', target: 'NAm', remarks: 'Galbeni • Society Today & Listeners Letterbox', program: 'RRI English — Late Evening North America' },
+      { khz: 15130, startUtc: 720, endUtc: 780, days: '1-7', itu: 'ROU', station: 'Radio Romania Int.', target: 'Eu', remarks: 'Tiganesti • Midday Europe Program', program: 'RRI English — European Service' },
+      { khz: 9830, startUtc: 780, endUtc: 840, days: '1-7', itu: 'TUR', station: 'Voice of Turkey', target: 'Eu', remarks: 'Emirler /e • Turkey Today & Anatolia', program: 'Voice of Turkey — English World Broadcast' },
+      { khz: 11765, startUtc: 1170, endUtc: 1225, days: '1-7', itu: 'TUR', station: 'Voice of Turkey', target: 'NAm', remarks: 'Emirler /e • Evening North America Beam', program: 'Voice of Turkey — North America Service' },
+      { khz: 15575, startUtc: 780, endUtc: 840, days: '1-7', itu: 'KOR', station: 'KBS World Radio', target: 'SEAs', remarks: 'Kimjae • Seoul Report & K-Pop Connection', program: 'KBS World Radio — English Service' },
+      { khz: 9570, startUtc: 120, endUtc: 180, days: '1-7', itu: 'KOR', station: 'KBS World Radio', target: 'NAm', remarks: 'Kimjae • Korea 24 & Cultural Features', program: 'KBS World Radio — North America Beam' },
+      { khz: 11730, startUtc: 840, endUtc: 900, days: '1-7', itu: 'J', station: 'NHK World-Japan', target: 'SEAs', remarks: 'Yamata • NHK Newsline & Japan Journal', program: 'NHK World Radio Japan — English' },
+      { khz: 6105, startUtc: 600, endUtc: 660, days: '1-7', itu: 'J', station: 'NHK World-Japan', target: 'NAm', remarks: 'Yamata • Morning News & Asian View', program: 'NHK World Radio Japan — North America' },
+      { khz: 9580, startUtc: 60, endUtc: 120, days: '1-7', itu: 'CHN', station: 'China Radio Int.', target: 'NAm', remarks: 'Beijing / Xian • The Beijing Hour & Round Table', program: 'CRI English — North America Evening' },
+      { khz: 13710, startUtc: 720, endUtc: 840, days: '1-7', itu: 'CHN', station: 'China Radio Int.', target: 'Eu', remarks: 'Kashgar • World Today & China Drive', program: 'CRI English — European Service' },
+      { khz: 15580, startUtc: 960, endUtc: 1080, days: '1-7', itu: 'BOT', station: 'Voice of America', target: 'Af', remarks: 'Selebi-Phikwe • Daybreak Africa & World News', program: 'VOA Africa — English Service' },
+      { khz: 12080, startUtc: 1080, endUtc: 1260, days: '1-7', itu: 'BOT', station: 'Voice of America', target: 'Af', remarks: 'Selebi-Phikwe • Africa 54 & Nightline Africa', program: 'VOA Africa — Evening Broadcast' },
+      { khz: 6000, startUtc: 300, endUtc: 420, days: '1-7', itu: 'CUB', station: 'Radio Havana Cuba', target: 'NAm', remarks: 'Quivicán /h • News, DXers Unlimited & Cuban Music', program: 'Radio Havana Cuba — English Service' },
+      { khz: 15140, startUtc: 1140, endUtc: 1260, days: '1-7', itu: 'CUB', station: 'Radio Havana Cuba', target: 'NAm', remarks: 'Bauta • Afternoon North America Beam', program: 'Radio Havana Cuba — Afternoon English' }
+    ];
+
+    /**
+     * ============================================================================
+     * 4. APPLICATION STATE
+     * ============================================================================
+     */
+    const state = {
+      schedule: [],
+      seasonCode: getCurrentEiBiSeason(),
+      lastUpdated: null,
+      dataSource: 'Loading...',
+      userLoc: {
+        lat: 44.98,
+        lon: -93.26,
+        label: 'Minneapolis, US (Default)',
+        isGps: false
+      },
+      matchedTargets: ['NAm', 'CNA', 'ENA', 'WNA', 'GL', 'ALL'],
+      filterMode: 'targeted', // 'targeted' | 'worldwide'
+      timeMode: 'now',          // 'now' | 'next' | 'scrub'
+      scrubOffsetMinutes: 0,    // -360 to +720
+      searchQuery: '',
+      sortBy: 'signal'          // 'signal' | 'freq' | 'ending'
+    };
+
+    const CACHE_KEY_DATA = 'pl880_eibi_english_v1';
+    const CACHE_KEY_META = 'pl880_eibi_meta_v1';
+    const CACHE_KEY_LOC  = 'pl880_user_loc_v1';
+
+    /**
+     * Determine current EiBi season code:
+     * A-season: Last Sunday of March -> Last Sunday of October (e.g., a26)
+     * B-season: Last Sunday of October -> Last Sunday of March (e.g., b26)
+     */
+    function getCurrentEiBiSeason(date = new Date()) {
+      const year = date.getUTCFullYear();
+      const month = date.getUTCMonth(); // 0 = Jan, 9 = Oct, 2 = Mar
+      const twoDigitYear = String(year).slice(-2);
+      const prevTwoDigitYear = String(year - 1).slice(-2);
+
+      // Oct (9), Nov (10), Dec (11) -> B-season of current year (e.g., b26 in Dec 2026)
+      if (month >= 9) {
+        return `b${twoDigitYear}`;
+      }
+      // Jan (0), Feb (1), early Mar (2) -> B-season of previous year (e.g., b26 in Jan 2027)
+      if (month <= 2) {
+        return `b${prevTwoDigitYear}`;
+      }
+      // Apr (3) through Sep (8) -> A-season of current year (e.g., a27 in Jun 2027)
+      return `a${twoDigitYear}`;
+    }
+
+    /**
+     * ============================================================================
+     * 5. GPS COORDINATES -> EIBI TARGET REGIONS MAPPER
+     * ============================================================================
+     */
+    function computeTargetRegionsForCoords(lat, lon) {
+      const targets = new Set(['GL', 'ALL']);
+
+      // North America & Caribbean (lat 12..72, lon -170..-50)
+      if (lat >= 12 && lat <= 75 && lon >= -170 && lon <= -50) {
+        targets.add('NAm');
+        if (lat < 26) {
+          targets.add('Car');
+          targets.add('CAm');
+        }
+        if (lon <= -105) {
+          targets.add('WNA');
+        } else if (lon >= -88) {
+          targets.add('ENA');
+        } else {
+          targets.add('CNA');
+          targets.add('ENA');
+          targets.add('WNA');
+        }
+      }
+      // Central & South America (lat -56..15, lon -95..-32)
+      else if (lat >= -56 && lat < 15 && lon >= -95 && lon <= -32) {
+        targets.add('SAm');
+        if (lat >= 5) {
+          targets.add('CAm');
+          targets.add('Car');
+        }
+      }
+      // Europe (lat 35..72, lon -12..42)
+      else if (lat >= 35 && lat <= 72 && lon >= -12 && lon <= 42) {
+        targets.add('Eu');
+        if (lon < 12) targets.add('WEu');
+        else targets.add('EEu');
+        if (lat >= 54) targets.add('NEu');
+        else if (lat <= 46) targets.add('SEu');
+        else targets.add('CEu');
+      }
+      // Africa (lat -36..37, lon -20..52)
+      else if (lat >= -36 && lat <= 37 && lon >= -20 && lon <= 52) {
+        targets.add('Af');
+        if (lat >= 18) targets.add('NAf');
+        else if (lat <= -10) targets.add('SAf');
+        else {
+          if (lon < 15) targets.add('WAf');
+          else targets.add('EAf');
+          targets.add('CAf');
+        }
+      }
+      // Middle East (lat 12..42, lon 32..62)
+      else if (lat >= 12 && lat <= 42 && lon > 32 && lon <= 62) {
+        targets.add('ME');
+        targets.add('As');
+      }
+      // Australia, NZ & Oceania (lat -48..10, lon 110..180 or -180..-130)
+      else if (lat >= -48 && lat <= 10 && (lon >= 110 || lon <= -130)) {
+        targets.add('Oc');
+        targets.add('Pac');
+        if (lat <= -10 && lon >= 110 && lon <= 179) {
+          targets.add('Aus');
+        }
+      }
+      // Asia (lat 5..75, lon 60..150)
+      else if (lat >= 5 && lat <= 75 && lon >= 60 && lon <= 150) {
+        targets.add('As');
+        if (lat <= 28 && lon >= 92 && lon <= 130) {
+          targets.add('SEAs');
+        } else if (lat <= 36 && lon >= 60 && lon < 92) {
+          targets.add('SAs');
+        } else if (lon >= 115) {
+          targets.add('EAs');
+          targets.add('FE');
+        } else {
+          targets.add('CAs');
+        }
+      }
+
+      return Array.from(targets);
+    }
+
+    /**
+     * ============================================================================
+     * 6. SOLAR PATH & PROPAGATION MODELING (TECSUN PL-880 TAILORED)
+     * Calculates great-circle distance and solar zenith angle at RX, TX, and Midpoint.
+     * ============================================================================
+     */
+    function toRad(deg) { return (deg * Math.PI) / 180; }
+    function toDeg(rad) { return (rad * 180) / Math.PI; }
+
+    function haversineDistanceKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function getMidpoint(lat1, lon1, lat2, lon2) {
+      const phi1 = toRad(lat1), lam1 = toRad(lon1);
+      const phi2 = toRad(lat2), lam2 = toRad(lon2);
+      const Bx = Math.cos(phi2) * Math.cos(lam2 - lam1);
+      const By = Math.cos(phi2) * Math.sin(lam2 - lam1);
+      const phi3 = Math.atan2(
+        Math.sin(phi1) + Math.sin(phi2),
+        Math.sqrt((Math.cos(phi1) + Bx) ** 2 + By ** 2)
+      );
+      const lam3 = lam1 + Math.atan2(By, Math.cos(phi1) + Bx);
+      return { lat: toDeg(phi3), lon: ((toDeg(lam3) + 540) % 360) - 180 };
+    }
+
+    // Approximate solar elevation angle (degrees) for a given lat/lon and UTC Date
+    function getSolarElevation(lat, lon, utcDate) {
+      const startOfYear = Date.UTC(utcDate.getUTCFullYear(), 0, 0);
+      const diff = utcDate - startOfYear;
+      const dayOfYear = Math.floor(diff / 86400000);
+      const utcHours = utcDate.getUTCHours() + utcDate.getUTCMinutes() / 60;
+
+      // Solar declination (radians)
+      const decl = toRad(23.44) * Math.sin(toRad((360 / 365) * (dayOfYear - 81)));
+      // Hour angle
+      const solarTime = utcHours + lon / 15;
+      const hourAngle = toRad(15 * (solarTime - 12));
+      const latRad = toRad(lat);
+
+      const sinElev = Math.sin(latRad) * Math.sin(decl) +
+                      Math.cos(latRad) * Math.cos(decl) * Math.cos(hourAngle);
+      return toDeg(Math.asin(Math.max(-1, Math.min(1, sinElev))));
+    }
+
+    // Shortwave meter band helper for Tecsun PL-880
+    function getMeterBand(khz) {
+      if (khz >= 2300 && khz <= 2500) return '120m';
+      if (khz >= 3200 && khz <= 3400) return '90m';
+      if (khz >= 3900 && khz <= 4050) return '75m';
+      if (khz >= 4750 && khz <= 5060) return '60m';
+      if (khz >= 5800 && khz <= 6300) return '49m';
+      if (khz >= 7100 && khz <= 7600) return '41m';
+      if (khz >= 9250 && khz <= 9990) return '31m';
+      if (khz >= 11500 && khz <= 12200) return '25m';
+      if (khz >= 13500 && khz <= 13900) return '22m';
+      if (khz >= 15000 && khz <= 15900) return '19m';
+      if (khz >= 17450 && khz <= 17950) return '16m';
+      if (khz >= 18900 && khz <= 19100) return '15m';
+      if (khz >= 21450 && khz <= 21850) return '13m';
+      if (khz >= 25600 && khz <= 26100) return '11m';
+      return `${Math.round(300000 / khz)}m`;
+    }
+
+    function evaluatePropagation(item, targetDate) {
+      // Determine transmitter coordinates (check relay site suffix first, then ITU country)
+      let txLat = 20, txLon = 0;
+      let siteName = null;
+
+      const relayMatch = (item.remarks || '').match(/\/([a-z])\b/i);
+      if (relayMatch) {
+        const code = `/${relayMatch[1].toLowerCase()}`;
+        if (RELAY_SITES[code]) {
+          txLat = RELAY_SITES[code].lat;
+          txLon = RELAY_SITES[code].lon;
+          siteName = RELAY_SITES[code].name;
+        }
+      }
+      if (!siteName && ITU_COUNTRIES[item.itu]) {
+        txLat = ITU_COUNTRIES[item.itu].lat;
+        txLon = ITU_COUNTRIES[item.itu].lon;
+      }
+
+      const distKm = Math.round(haversineDistanceKm(state.userLoc.lat, state.userLoc.lon, txLat, txLon));
+      const distMi = Math.round(distKm * 0.621371);
+
+      const mid = getMidpoint(state.userLoc.lat, state.userLoc.lon, txLat, txLon);
+      const rxElev  = getSolarElevation(state.userLoc.lat, state.userLoc.lon, targetDate);
+      const txElev  = getSolarElevation(txLat, txLon, targetDate);
+      const midElev = getSolarElevation(mid.lat, mid.lon, targetDate);
+
+      // Classify path lighting
+      const avgElev = (rxElev + txElev + midElev * 1.5) / 3.5;
+      let pathType = 'Mixed Path';
+      if (avgElev > 10) pathType = 'Daylight Path';
+      else if (avgElev < -8) pathType = 'Night Path';
+      else pathType = 'Greyline / Twilight';
+
+      // Score frequency suitability (MHz) for current solar path & distance
+      const mhz = item.khz / 1000;
+      let score = 50;
+
+      if (pathType === 'Night Path') {
+        if (mhz >= 4.5 && mhz <= 10.0) score += 35;
+        else if (mhz > 10.0 && mhz <= 12.2) score += 15;
+        else if (mhz > 15.0) score -= 35; // High bands close after dark
+      } else if (pathType === 'Daylight Path') {
+        if (mhz >= 13.5 && mhz <= 22.0) score += 35;
+        else if (mhz >= 9.3 && mhz < 13.5) score += 15;
+        else if (mhz < 7.0 && distKm > 1200) score -= 35; // D-layer absorption on low bands
+      } else {
+        // Greyline / Twilight favors 7 - 15 MHz
+        if (mhz >= 7.0 && mhz <= 15.9) score += 35;
+        else score += 10;
+      }
+
+      // Distance adjustments
+      if (distKm < 2500) score += 15;
+      else if (distKm > 13000) score -= 12;
+
+      // Boost if target beam explicitly matches user's region
+      const isTargeted = isBroadcastTargetedAtUser(item);
+      if (isTargeted) score += 15;
+
+      let rating = 'Possible';
+      let badgeClass = 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+      let dotClass = 'bg-amber-400';
+
+      if (score >= 78) {
+        rating = 'Strong / Favorable';
+        badgeClass = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+        dotClass = 'bg-emerald-400';
+      } else if (score < 48) {
+        rating = 'Weak / Difficult';
+        badgeClass = 'bg-slate-800 text-slate-400 border-slate-700';
+        dotClass = 'bg-slate-500';
+      }
+
+      return {
+        distMi,
+        distKm,
+        pathType,
+        rating,
+        badgeClass,
+        dotClass,
+        score,
+        siteName
+      };
+    }
+
+    /**
+     * ============================================================================
+     * 7. EIBI CSV PARSER & MULTI-PROXY NETWORK LOADER
+     * ============================================================================
+     */
+    function parseEiBiTime(timeStr) {
+      // Expected format: "0000-0100" or "2330-0030"
+      const match = (timeStr || '').trim().match(/^(\d{2})(\d{2})-(\d{2})(\d{2})$/);
+      if (!match) return null;
+      const startUtc = parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+      let endUtc = parseInt(match[3], 10) * 60 + parseInt(match[4], 10);
+      if (endUtc === 0 && startUtc > 0) endUtc = 1440;
+      return { startUtc, endUtc };
+    }
+
+    function buildProgramDescription(station, remarks, itu, target) {
+      const cleanRemarks = (remarks || '').trim();
+      let relayLabel = '';
+      const relayMatch = cleanRemarks.match(/\/([a-z])\b/i);
+      if (relayMatch && RELAY_SITES[`/${relayMatch[1].toLowerCase()}`]) {
+        relayLabel = `Via ${RELAY_SITES[`/${relayMatch[1].toLowerCase()}`].name}`;
+      }
+
+      // Remove raw relay code tokens for cleaner display
+      const noteText = cleanRemarks.replace(/\/[a-z]\b/gi, '').trim();
+      const targetName = TARGET_LABELS[target] || target || 'International';
+
+      const parts = [];
+      if (noteText) parts.push(noteText);
+      if (relayLabel) parts.push(relayLabel);
+      if (!noteText && !relayLabel) {
+        parts.push(`English International Broadcast beamed to ${targetName}`);
+      }
+      return parts.join(' • ');
+    }
+
+    function parseEiBiCsv(csvText) {
+      const lines = csvText.split(/\r?\n/);
+      const results = [];
+
+      for (let i = 1; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+
+        // EiBi format: kHz;Time(UTC);Days;ITU;Station;Lng;Target;Remarks;P;Start;Stop
+        const cols = line.split(';');
+        if (cols.length < 7) continue;
+
+        const khz = parseFloat(cols[0]);
+        if (isNaN(khz) || khz < 1700 || khz > 30000) continue;
+
+        const lng = (cols[5] || '').trim().toUpperCase();
+        // Keep strictly English broadcasts ('E' or 'ENG')
+        if (lng !== 'E' && lng !== 'ENG') continue;
+
+        const remarks = (cols[7] || '').trim();
+        // Exclude utility Morse/RTTY/FAX/VOLMET entries (which start with '-' in EiBi)
+        if (remarks.startsWith('-')) continue;
+
+        const timeParsed = parseEiBiTime(cols[1]);
+        if (!timeParsed) continue;
+
+        const days = (cols[2] || '1-7').trim();
+        const itu = (cols[3] || '').trim().toUpperCase();
+        const station = (cols[4] || 'Unknown Station').trim();
+        const target = (cols[6] || 'GL').trim();
+
+        results.push({
+          khz,
+          startUtc: timeParsed.startUtc,
+          endUtc: timeParsed.endUtc,
+          days,
+          itu,
+          station,
+          target,
+          remarks,
+          program: buildProgramDescription(station, remarks, itu, target)
+        });
+      }
+      return results;
+    }
+
+    async function fetchWithTimeout(url, timeoutMs = 9500) {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const resp = await fetch(url, { signal: controller.signal });
+        clearTimeout(id);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        return await resp.text();
+      } catch (err) {
+        clearTimeout(id);
+        throw err;
+      }
+    }
+
+    async function loadScheduleData(forceRefresh = false) {
+      const season = getCurrentEiBiSeason();
+      state.seasonCode = season;
+      document.getElementById('season-tag').textContent = season.toUpperCase();
+
+      // 1. Load cached schedule immediately if available
+      if (!forceRefresh) {
+        try {
+          const cachedRaw = localStorage.getItem(CACHE_KEY_DATA);
+          const cachedMeta = JSON.parse(localStorage.getItem(CACHE_KEY_META) || 'null');
+          if (cachedRaw && cachedMeta) {
+            const parsedCache = JSON.parse(cachedRaw);
+            if (Array.isArray(parsedCache) && parsedCache.length > 20) {
+              state.schedule = parsedCache;
+              state.lastUpdated = cachedMeta.timestamp;
+              state.dataSource = `EiBi ${cachedMeta.season.toUpperCase()} (Cached)`;
+              updateDbBadge();
+              renderCards();
+
+              // If cache is less than 24 hours old, skip network fetch
+              const ageHours = (Date.now() - cachedMeta.timestamp) / 3600000;
+              if (ageHours < 24 && cachedMeta.season === season) {
+                return;
+              }
+            }
+          }
+        } catch (e) {
+          console.warn('Cache read failed:', e);
+        }
+      }
+
+      // If no cache yet, populate built-in fallback immediately so screen isn't empty
+      if (state.schedule.length === 0) {
+        state.schedule = FALLBACK_SCHEDULE;
+        state.dataSource = 'Built-in Core Guide';
+        renderCards();
+      }
+
+      // 2. Fetch live EiBi CSV via resilient CORS proxies
+      showStatusBanner(`Syncing live EiBi ${season.toUpperCase()} English schedule...`, true);
+      const refreshIcon = document.getElementById('refresh-icon');
+      refreshIcon.classList.add('animate-spin');
+
+      const candidateUrls = [
+        `http://www.eibispace.de/dx/sked-${season}.csv`,
+        `http://www.eibispace.de/dx/sked-latest.csv`
+      ];
+
+      const proxies = [
+        (target) => `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
+        (target) => `https://corsproxy.io/?${encodeURIComponent(target)}`
+      ];
+
+      let fetchedEntries = null;
+
+      for (const rawUrl of candidateUrls) {
+        if (fetchedEntries) break;
+        for (const wrapProxy of proxies) {
+          try {
+            const text = await fetchWithTimeout(wrapProxy(rawUrl), 10000);
+            if (text && text.includes(';') && text.length > 5000) {
+              const parsed = parseEiBiCsv(text);
+              if (parsed.length > 50) {
+                fetchedEntries = parsed;
+                break;
+              }
+            }
+          } catch (err) {
+            // Try next proxy
+          }
+        }
+      }
+
+      refreshIcon.classList.remove('animate-spin');
+
+      if (fetchedEntries) {
+        state.schedule = fetchedEntries;
+        state.lastUpdated = Date.now();
+        state.dataSource = `EiBi ${season.toUpperCase()} Live`;
+
+        try {
+          localStorage.setItem(CACHE_KEY_DATA, JSON.stringify(fetchedEntries));
+          localStorage.setItem(CACHE_KEY_META, JSON.stringify({
+            timestamp: state.lastUpdated,
+            season
+          }));
+        } catch (storageErr) {
+          console.warn('Could not persist schedule to localStorage:', storageErr);
+        }
+
+        updateDbBadge();
+        showStatusBanner(`Loaded ${fetchedEntries.length} English shortwave broadcasts (${season.toUpperCase()}). Saved for offline use.`, false);
+        setTimeout(hideStatusBanner, 3500);
+        renderCards();
+      } else {
+        updateDbBadge();
+        showStatusBanner('Offline or EiBi mirror unreachable — showing cached/built-in English schedule.', false);
+      }
+    }
+
+    function showStatusBanner(msg, spinning = false) {
+      const banner = document.getElementById('status-banner');
+      const text = document.getElementById('status-text');
+      const spinner = document.getElementById('status-spinner');
+      text.textContent = msg;
+      spinner.classList.toggle('hidden', !spinning);
+      banner.classList.remove('hidden');
+    }
+
+    function hideStatusBanner() {
+      document.getElementById('status-banner').classList.add('hidden');
+    }
+
+    function updateDbBadge() {
+      const badge = document.getElementById('db-status-badge');
+      if (!badge) return;
+      if (state.lastUpdated) {
+        const d = new Date(state.lastUpdated);
+        badge.textContent = `Synced ${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+      } else {
+        badge.textContent = state.dataSource;
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 8. TIME & DAY-OF-WEEK SCHEDULE MATCHING
+     * ============================================================================
+     */
+    function isDayActive(daysStr, utcDayIndex) {
+      // JavaScript getUTCDay(): 0 = Sun, 1 = Mon ... 6 = Sat
+      // EiBi uses 1 = Mon ... 7 = Sun, or Mo,Tu,We,Th,Fr,Sa,Su
+      const eibiDayNum = utcDayIndex === 0 ? 7 : utcDayIndex;
+      const dayAbbrs = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+      const todayAbbr = dayAbbrs[utcDayIndex];
+
+      const clean = (daysStr || '1-7').trim();
+      if (!clean || clean === '1-7' || clean === '1234567' || clean.toLowerCase() === 'daily') {
+        return true;
+      }
+
+      // Check numeric ranges like "1-5" or "6,7" or "135"
+      if (/^[0-9,\-\s]+$/.test(clean)) {
+        const parts = clean.split(',');
+        for (const p of parts) {
+          const trimmed = p.trim();
+          if (trimmed.includes('-')) {
+            const [a, b] = trimmed.split('-').map(Number);
+            if (eibiDayNum >= a && eibiDayNum <= b) return true;
+          } else if (trimmed.length > 1) {
+            if (trimmed.includes(String(eibiDayNum))) return true;
+          } else if (Number(trimmed) === eibiDayNum) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      // Check 2-letter day abbreviations (e.g., "Mo,We,Fr" or "Sa,Su")
+      if (clean.includes(todayAbbr)) return true;
+      if (clean.includes('Mo-Fr') && eibiDayNum >= 1 && eibiDayNum <= 5) return true;
+      if (clean.includes('Sa-Su') && (eibiDayNum === 6 || eibiDayNum === 7)) return true;
+
+      return true;
+    }
+
+    function isBroadcastTargetedAtUser(item) {
+      const t = (item.target || '').trim();
+      if (!t || t === 'GL' || t === 'ALL' || t === 'World') return true;
+      // Handle slash-separated multiple targets like "NAm/Car"
+      const parts = t.split(/[\/,]/).map(s => s.trim());
+      return parts.some(part => state.matchedTargets.includes(part));
+    }
+
+    function getEvaluationDate() {
+      const now = new Date();
+      if (state.timeMode === 'scrub') {
+        return new Date(now.getTime() + state.scrubOffsetMinutes * 60000);
+      }
+      return now;
+    }
+
+    function evaluateTimeWindow(item, refDate) {
+      const currentUtcMin = refDate.getUTCHours() * 60 + refDate.getUTCMinutes();
+      const utcDay = refDate.getUTCDay();
+      const prevUtcDay = (utcDay + 6) % 7;
+
+      const s = item.startUtc;
+      const e = item.endUtc;
+      const wrapsMidnight = e <= s;
+
+      // Check if ON AIR at refDate
+      let onAir = false;
+      let minutesRemaining = 0;
+
+      if (!wrapsMidnight) {
+        if (currentUtcMin >= s && currentUtcMin < e && isDayActive(item.days, utcDay)) {
+          onAir = true;
+          minutesRemaining = e - currentUtcMin;
+        }
+      } else {
+        // e.g., 2300 (1380) to 0100 (60)
+        if (currentUtcMin >= s && isDayActive(item.days, utcDay)) {
+          onAir = true;
+          minutesRemaining = (1440 - currentUtcMin) + e;
+        } else if (currentUtcMin < e && isDayActive(item.days, prevUtcDay)) {
+          onAir = true;
+          minutesRemaining = e - currentUtcMin;
+        }
+      }
+
+      // Check if STARTING WITHIN NEXT 60 MINUTES
+      let startsInMinutes = null;
+      const futureDate = new Date(refDate.getTime() + 60 * 60000);
+      const futureUtcDay = futureDate.getUTCDay();
+
+      let diffToStart = s - currentUtcMin;
+      if (diffToStart < 0) diffToStart += 1440;
+
+      if (diffToStart > 0 && diffToStart <= 60) {
+        const startDay = (currentUtcMin + diffToStart >= 1440) ? futureUtcDay : utcDay;
+        if (isDayActive(item.days, startDay)) {
+          startsInMinutes = diffToStart;
+        }
+      }
+
+      const durationMin = wrapsMidnight ? (1440 - s + e) : (e - s);
+
+      return {
+        onAir,
+        minutesRemaining,
+        startsInMinutes,
+        durationMin
+      };
+    }
+
+    /**
+     * Format UTC start/stop minutes into both UTC ("01:00–02:00 UTC")
+     * and Local Time ("7:00 PM–8:00 PM").
+     */
+    function formatBroadcastTimes(startUtcMin, endUtcMin, refDate) {
+      const pad = (n) => String(n).padStart(2, '0');
+      const sH = Math.floor(startUtcMin / 60) % 24;
+      const sM = startUtcMin % 60;
+      const eH = Math.floor(endUtcMin / 60) % 24;
+      const eM = endUtcMin % 60;
+
+      const utcRange = `${pad(sH)}:${pad(sM)}–${pad(eH)}:${pad(eM)} UTC`;
+
+      // Convert UTC minutes to local Date objects anchored to refDate
+      const localStart = new Date(Date.UTC(
+        refDate.getUTCFullYear(), refDate.getUTCMonth(), refDate.getUTCDate(), sH, sM
+      ));
+      const localEnd = new Date(Date.UTC(
+        refDate.getUTCFullYear(), refDate.getUTCMonth(), refDate.getUTCDate(), eH, eM
+      ));
+
+      const fmtOpts = { hour: 'numeric', minute: '2-digit' };
+      const localRange = `${localStart.toLocaleTimeString([], fmtOpts)}–${localEnd.toLocaleTimeString([], fmtOpts)}`;
+
+      return { utcRange, localRange };
+    }
+
+    /**
+     * ============================================================================
+     * 9. UI RENDERING (STATION CARDS & CLOCKS)
+     * ============================================================================
+     */
+    function renderCards() {
+      const container = document.getElementById('cards-container');
+      const refDate = getEvaluationDate();
+      const query = state.searchQuery.trim().toLowerCase();
+
+      // Update matched target region chips label
+      const beamNames = state.matchedTargets
+        .filter(code => code !== 'ALL' && code !== 'GL')
+        .slice(0, 3)
+        .map(code => TARGET_LABELS[code] || code);
+      beamNames.push('Global');
+      document.getElementById('matched-beams-text').textContent = beamNames.join(', ');
+
+      // Filter & enrich items
+      const enriched = [];
+      for (const item of state.schedule) {
+        // 1. Target audience filter
+        if (state.filterMode === 'targeted' && !isBroadcastTargetedAtUser(item)) {
+          continue;
+        }
+
+        // 2. Time window filter
+        const timing = evaluateTimeWindow(item, refDate);
+        if (state.timeMode === 'next') {
+          if (timing.startsInMinutes === null) continue;
+        } else {
+          // 'now' or 'scrub'
+          if (!timing.onAir) continue;
+        }
+
+        // 3. Search filter
+        const countryInfo = ITU_COUNTRIES[item.itu] || { name: item.itu || 'International', flag: '📻' };
+        if (query) {
+          const hay = `${item.khz} ${item.station} ${countryInfo.name} ${item.program} ${item.target}`.toLowerCase();
+          if (!hay.includes(query)) continue;
+        }
+
+        const prop = evaluatePropagation(item, refDate);
+        enriched.push({ item, timing, countryInfo, prop });
+      }
+
+      // Sort results
+      enriched.sort((a, b) => {
+        if (state.sortBy === 'freq') {
+          return a.item.khz - b.item.khz;
+        }
+        if (state.sortBy === 'ending') {
+          const aVal = a.timing.onAir ? a.timing.minutesRemaining : (a.timing.startsInMinutes || 999);
+          const bVal = b.timing.onAir ? b.timing.minutesRemaining : (b.timing.startsInMinutes || 999);
+          return aVal - bVal;
+        }
+        // Default: Best Signal score descending, then frequency ascending
+        if (b.prop.score !== a.prop.score) return b.prop.score - a.prop.score;
+        return a.item.khz - b.item.khz;
+      });
+
+      document.getElementById('result-count').textContent = enriched.length;
+
+      if (enriched.length === 0) {
+        container.innerHTML = `
+          <div class="bg-[#111827] border border-slate-800 rounded-2xl p-8 text-center flex flex-col items-center gap-2.5">
+            <div class="w-12 h-12 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-amber-400 text-xl">📻</div>
+            <h3 class="text-sm font-bold text-white">No English broadcasts matched</h3>
+            <p class="text-xs text-slate-400 max-w-sm leading-relaxed">
+              Try switching to <strong>All English Worldwide</strong>, using the <strong>Time Scrub</strong> slider to check evening/morning bands, or clearing your search filter.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      // Render top 100 cards for smooth 60fps iOS scrolling
+      const visible = enriched.slice(0, 100);
+      const html = visible.map(({ item, timing, countryInfo, prop }) => {
+        const band = getMeterBand(item.khz);
+        const times = formatBroadcastTimes(item.startUtc, item.endUtc, refDate);
+        const targetLabel = TARGET_LABELS[item.target] || item.target || 'Global';
+
+        // Progress bar & countdown pill
+        let timeBadgeHtml = '';
+        let progressPct = 0;
+
+        if (timing.onAir) {
+          const elapsed = Math.max(0, timing.durationMin - timing.minutesRemaining);
+          progressPct = timing.durationMin > 0 ? Math.min(100, Math.round((elapsed / timing.durationMin) * 100)) : 50;
+          const hrs = Math.floor(timing.minutesRemaining / 60);
+          const mins = timing.minutesRemaining % 60;
+          const remText = hrs > 0 ? `${hrs}h ${mins}m left` : `${mins}m left`;
+          timeBadgeHtml = `<span class="text-[11px] font-mono font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 rounded-full">● LIVE • ${remText}</span>`;
+        } else if (timing.startsInMinutes !== null) {
+          timeBadgeHtml = `<span class="text-[11px] font-mono font-semibold text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">Starts in ${timing.startsInMinutes}m</span>`;
+        }
+
+        // Format frequency cleanly (e.g. 9580 or 9580.5)
+        const freqDisplay = Number.isInteger(item.khz) ? item.khz : item.khz.toFixed(1);
+
+        return `
+          <article class="bg-[#141d30] hover:bg-[#18233a] border border-slate-800/90 rounded-2xl p-3.5 sm:p-4 shadow-md transition flex flex-col gap-2.5">
+            
+            <!-- Top Row: LCD Frequency Box + Station & Country -->
+            <div class="flex items-start justify-between gap-3">
+              
+              <!-- Tecsun PL-880 Amber LCD Frequency Readout -->
+              <div class="lcd-screen rounded-xl px-3 py-2 shrink-0 min-w-[106px] sm:min-w-[118px] text-center">
+                <div class="font-mono font-extrabold text-xl sm:text-2xl lcd-text leading-none tracking-tight">
+                  ${freqDisplay}
+                </div>
+                <div class="flex items-center justify-center gap-1.5 mt-1">
+                  <span class="text-[10px] font-mono font-bold text-amber-400/80 uppercase">kHz</span>
+                  <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-semibold">${band}</span>
+                </div>
+              </div>
+
+              <!-- Station Title, Country of Origin & Program Description -->
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 text-xs text-slate-400 mb-0.5">
+                  <span class="text-sm leading-none">${countryInfo.flag}</span>
+                  <span class="font-medium text-slate-300 truncate">${escapeHtml(countryInfo.name)}</span>
+                  <span class="text-slate-600">•</span>
+                  <span class="text-[11px] font-mono text-amber-300/90 truncate" title="Antenna Target Beam">Beam: ${escapeHtml(targetLabel)}</span>
+                </div>
+
+                <h3 class="text-sm sm:text-base font-bold text-white leading-snug truncate">
+                  ${escapeHtml(item.station)}
+                </h3>
+
+                <p class="text-xs text-slate-300/90 mt-1 line-clamp-2 leading-relaxed">
+                  ${escapeHtml(item.program)}
+                </p>
+              </div>
+            </div>
+
+            <!-- Bottom Row: Start/Stop Times (UTC & Local) + Propagation Likelihood -->
+            <div class="pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+              
+              <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-mono font-semibold text-slate-200">${times.localRange}</span>
+                  <span class="text-[11px] font-mono text-slate-400">(${times.utcRange})</span>
+                </div>
+                ${timeBadgeHtml}
+              </div>
+
+              <!-- Propagation & Distance Pill -->
+              <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium ${prop.badgeClass}">
+                <span class="w-1.5 h-1.5 rounded-full ${prop.dotClass}"></span>
+                <span>${prop.rating}</span>
+                <span class="opacity-60">•</span>
+                <span class="font-mono">${prop.distMi.toLocaleString()} mi</span>
+                <span class="hidden sm:inline opacity-75">(${prop.pathType})</span>
+              </div>
+            </div>
+
+            ${timing.onAir ? `
+              <div class="w-full h-1 bg-slate-900 rounded-full overflow-hidden">
+                <div class="h-full bg-amber-400/80 rounded-full transition-all duration-500" style="width: ${progressPct}%"></div>
+              </div>
+            ` : ''}
+          </article>
+        `;
+      }).join('');
+
+      container.innerHTML = html;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /**
+     * ============================================================================
+     * 10. LIVE CLOCKS & GEOLOCATION MANAGEMENT
+     * ============================================================================
+     */
+    function updateClocks() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+
+      const utcStr = `${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}`;
+      const localStr = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+      document.getElementById('utc-clock').textContent = utcStr;
+      document.getElementById('local-clock').textContent = localStr;
+
+      // Update scrub preview label if active
+      if (state.timeMode === 'scrub') {
+        const target = getEvaluationDate();
+        const tUtc = `${pad(target.getUTCHours())}:${pad(target.getUTCMinutes())} UTC`;
+        const tLoc = target.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        document.getElementById('scrub-preview-time').textContent = `Target: ${tUtc} (${tLoc} Local)`;
+      }
+    }
+
+    function setUserLocation(lat, lon, label, isGps = false) {
+      state.userLoc = { lat, lon, label, isGps };
+      state.matchedTargets = computeTargetRegionsForCoords(lat, lon);
+
+      document.getElementById('location-label').textContent = label;
+      const dot = document.getElementById('gps-dot');
+      dot.classList.remove('animate-pulse', 'bg-amber-400', 'bg-emerald-400');
+      dot.classList.add(isGps ? 'bg-emerald-400' : 'bg-amber-400');
+
+      document.getElementById('manual-lat').value = lat.toFixed(2);
+      document.getElementById('manual-lon').value = lon.toFixed(2);
+
+      try {
+        localStorage.setItem(CACHE_KEY_LOC, JSON.stringify(state.userLoc));
+      } catch (e) {}
+
+      renderCards();
+    }
+
+    function detectDeviceGPS() {
+      const labelEl = document.getElementById('location-label');
+      const dot = document.getElementById('gps-dot');
+      labelEl.textContent = 'Acquiring GPS...';
+      dot.classList.add('animate-pulse');
+
+      if (!('geolocation' in navigator)) {
+        setUserLocation(state.userLoc.lat, state.userLoc.lon, `${state.userLoc.lat.toFixed(2)}°, ${state.userLoc.lon.toFixed(2)}°`, false);
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          const primaryRegion = computeTargetRegionsForCoords(lat, lon)[2] || 'NAm';
+          const regionName = TARGET_LABELS[primaryRegion] || primaryRegion;
+          setUserLocation(lat, lon, `GPS: ${lat.toFixed(2)}°, ${lon.toFixed(2)}° (${regionName})`, true);
+        },
+        (err) => {
+          console.warn('GPS permission/timeout:', err.message);
+          // Retain cached or default coordinates cleanly without blocking
+          const fallbackLabel = state.userLoc.label.replace(' (Default)', '');
+          setUserLocation(state.userLoc.lat, state.userLoc.lon, fallbackLabel, false);
+        },
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 }
+      );
+    }
+
+    /**
+     * ============================================================================
+     * 11. EVENT LISTENERS & INITIALIZATION
+     * ============================================================================
+     */
+    function bindEvents() {
+      // Target Audience Toggle
+      const targetedBtn = document.getElementById('filter-targeted-btn');
+      const worldwideBtn = document.getElementById('filter-worldwide-btn');
+
+      targetedBtn.addEventListener('click', () => {
+        state.filterMode = 'targeted';
+        targetedBtn.className = 'flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 bg-amber-500 text-slate-950 shadow';
+        worldwideBtn.className = 'flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 transition flex items-center justify-center gap-1.5';
+        renderCards();
+      });
+
+      worldwideBtn.addEventListener('click', () => {
+        state.filterMode = 'worldwide';
+        worldwideBtn.className = 'flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 bg-amber-500 text-slate-950 shadow';
+        targetedBtn.className = 'flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 transition flex items-center justify-center gap-1.5';
+        renderCards();
+      });
+
+      // Time Window Tabs
+      const modeNowBtn = document.getElementById('mode-now-btn');
+      const modeNextBtn = document.getElementById('mode-next-btn');
+      const modeScrubBtn = document.getElementById('mode-scrub-btn');
+      const scrubDrawer = document.getElementById('time-scrub-drawer');
+
+      function setTimeMode(mode) {
+        state.timeMode = mode;
+        const activeCls = 'py-2 px-2 rounded-xl text-xs font-semibold border transition bg-slate-800 border-amber-400/60 text-amber-300';
+        const inactiveCls = 'py-2 px-2 rounded-xl text-xs font-medium border transition bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200';
+
+        modeNowBtn.className = mode === 'now' ? activeCls : inactiveCls;
+        modeNextBtn.className = mode === 'next' ? activeCls : inactiveCls;
+        modeScrubBtn.className = mode === 'scrub' ? activeCls : inactiveCls;
+
+        scrubDrawer.classList.toggle('hidden', mode !== 'scrub');
+        updateClocks();
+        renderCards();
+      }
+
+      modeNowBtn.addEventListener('click', () => setTimeMode('now'));
+      modeNextBtn.addEventListener('click', () => setTimeMode('next'));
+      modeScrubBtn.addEventListener('click', () => setTimeMode('scrub'));
+
+      // Time Scrub Slider
+      const scrubSlider = document.getElementById('time-scrub-slider');
+      const scrubOffsetLabel = document.getElementById('scrub-offset-label');
+      scrubSlider.addEventListener('input', (e) => {
+        const mins = parseInt(e.target.value, 10);
+        state.scrubOffsetMinutes = mins;
+        const hrs = (mins / 60).toFixed(2).replace(/\.00$/, '.0');
+        const sign = mins > 0 ? '+' : '';
+        scrubOffsetLabel.textContent = mins === 0 ? '+0.0h (Live)' : `${sign}${hrs}h`;
+        updateClocks();
+        renderCards();
+      });
+
+      document.getElementById('reset-scrub-btn').addEventListener('click', () => {
+        scrubSlider.value = 0;
+        state.scrubOffsetMinutes = 0;
+        scrubOffsetLabel.textContent = '+0.0h (Live)';
+        updateClocks();
+        renderCards();
+      });
+
+      // Search & Sort
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderCards();
+      });
+
+      document.getElementById('sort-select').addEventListener('change', (e) => {
+        state.sortBy = e.target.value;
+        renderCards();
+      });
+
+      // Refresh Database & Banner Dismiss
+      document.getElementById('refresh-db-btn').addEventListener('click', () => loadScheduleData(true));
+      document.getElementById('dismiss-banner-btn').addEventListener('click', hideStatusBanner);
+
+      // Location Modal Controls
+      const locModal = document.getElementById('location-modal');
+      document.getElementById('location-btn').addEventListener('click', () => locModal.classList.remove('hidden'));
+      document.getElementById('close-location-modal').addEventListener('click', () => locModal.classList.add('hidden'));
+      locModal.addEventListener('click', (e) => {
+        if (e.target === locModal) locModal.classList.add('hidden');
+      });
+
+      document.getElementById('use-gps-btn').addEventListener('click', () => {
+        locModal.classList.add('hidden');
+        detectDeviceGPS();
+      });
+
+      document.querySelectorAll('.preset-loc-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const lat = parseFloat(btn.dataset.lat);
+          const lon = parseFloat(btn.dataset.lon);
+          const name = btn.dataset.name;
+          setUserLocation(lat, lon, name, false);
+          locModal.classList.add('hidden');
+        });
+      });
+
+      document.getElementById('save-manual-loc-btn').addEventListener('click', () => {
+        const lat = parseFloat(document.getElementById('manual-lat').value);
+        const lon = parseFloat(document.getElementById('manual-lon').value);
+        if (!isNaN(lat) && !isNaN(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+          setUserLocation(lat, lon, `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`, false);
+          locModal.classList.add('hidden');
+        }
+      });
+
+      // Icon Preview / Install Modal Controls
+      const iconModal = document.getElementById('icon-modal');
+      document.getElementById('open-icon-modal-btn').addEventListener('click', () => iconModal.classList.remove('hidden'));
+      document.getElementById('close-icon-modal').addEventListener('click', () => iconModal.classList.add('hidden'));
+      document.getElementById('close-icon-modal-bottom').addEventListener('click', () => iconModal.classList.add('hidden'));
+      iconModal.addEventListener('click', (e) => {
+        if (e.target === iconModal) iconModal.classList.add('hidden');
+      });
+    }
+
+    // Boot App
+    window.addEventListener('DOMContentLoaded', () => {
+      generateAppIcons();
+      bindEvents();
+
+      // Restore saved location if available, then trigger live GPS check
+      try {
+        const savedLoc = JSON.parse(localStorage.getItem(CACHE_KEY_LOC) || 'null');
+        if (savedLoc && typeof savedLoc.lat === 'number') {
+          setUserLocation(savedLoc.lat, savedLoc.lon, savedLoc.label, savedLoc.isGps);
+        }
+      } catch (e) {}
+
+      updateClocks();
+      setInterval(() => {
+        updateClocks();
+        // Refresh card progress bars every 30 seconds when in live mode
+        if (state.timeMode === 'now' || state.timeMode === 'next') {
+          renderCards();
+        }
+      }, 30000);
+
+      detectDeviceGPS();
+      loadScheduleData(false);
+    });
+  </script>
+</body>
+</html>
