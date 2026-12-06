@@ -172,6 +172,13 @@
 
         <div class="flex items-center gap-1.5 shrink-0">
           <span id="db-status-badge" class="hidden sm:inline-block text-[11px] font-mono text-slate-400"></span>
+          <label for="csv-file-input" class="cursor-pointer flex items-center gap-1 bg-slate-900 hover:bg-slate-800 active:scale-95 border border-slate-700/80 rounded-full px-2.5 py-1.5 text-slate-300 transition" title="Import local EiBi .csv file from device">
+            <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            </svg>
+            <span class="font-mono text-[11px] font-semibold">Load CSV</span>
+          </label>
+          <input id="csv-file-input" type="file" accept=".csv,text/csv,text/plain" class="hidden" />
           <button id="refresh-db-btn" type="button" class="flex items-center gap-1 bg-slate-900 hover:bg-slate-800 active:scale-95 border border-slate-700/80 rounded-full px-2.5 py-1.5 text-slate-300 transition" title="Sync latest EiBi shortwave schedule">
             <svg id="refresh-icon" class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
@@ -324,139 +331,140 @@
   </div>
 
   <!-- iOS Home Screen Icon Preview & Install Instructions Modal -->
-  <div id="icon-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-    <div class="bg-[#111827] border border-slate-700 rounded-2xl w-full max-w-md p-5 flex flex-col gap-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h2 class="text-base font-bold text-white">iPhone &amp; iPad App Icon</h2>
-        <button id="close-icon-modal" type="button" class="text-slate-400 hover:text-white p-1">✕</button>
-      </div>
+      // 2. Fetch live EiBi CSV: prioritize local same-origin CSV in GitHub repo first, then CORS proxies
+      showStatusBanner(`Loading EiBi ${season.toUpperCase()} English schedule...`, true);
+      const refreshIcon = document.getElementById('refresh-icon');
+      refreshIcon.classList.add('animate-spin');
 
-      <div class="flex flex-col items-center gap-3 py-2">
-        <div class="w-28 h-28 rounded-[26px] overflow-hidden shadow-2xl ring-2 ring-amber-400/50 bg-[#090e1a]">
-          <img id="modal-icon-preview" alt="PL-880 SWL App Icon" class="w-full h-full object-cover" />
-        </div>
-        <span class="text-xs font-semibold text-slate-200">PL-880 SWL</span>
-      </div>
+      let fetchedEntries = null;
+      let loadedFromLocalRepo = false;
 
-      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-300 space-y-2 leading-relaxed">
-        <p class="font-semibold text-amber-300">How to install as an app on iOS Safari:</p>
-        <ol class="list-decimal list-inside space-y-1 text-slate-300">
-          <li>Open your GitHub Pages URL in <strong>Safari</strong> on your iPhone or iPad.</li>
-          <li>Tap the <strong>Share</strong> button <span class="inline-block px-1.5 py-0.5 bg-slate-800 rounded text-[11px] font-mono">⍐</span> at the bottom (or top-right on iPad).</li>
-          <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
-          <li>Tap <strong>Add</strong>—this custom Tecsun amber dial icon will appear on your home screen.</li>
-        </ol>
-      </div>
-
-      <button id="close-icon-modal-bottom" type="button" class="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-semibold text-sm">
-        Got It
-      </button>
-    </div>
-  </div>
-
-  <script>
-    /**
-     * ============================================================================
-     * 1. CUSTOM SVG APP ICON GENERATOR (APPLE-TOUCH-ICON & FAVICON)
-     * Renders a bespoke Tecsun PL-880 backlit amber LCD & skywave icon onto an
-     * offscreen HTML5 Canvas and assigns the high-res PNG data URL to iOS meta tags.
-     * ============================================================================
-     */
-    function generateAppIcons() {
-      const svgMarkup = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-          <defs>
-            <linearGradient id="chassisGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#11192c"/>
-              <stop offset="55%" stop-color="#090e1a"/>
-              <stop offset="100%" stop-color="#04070d"/>
-            </linearGradient>
-            <linearGradient id="lcdBacklight" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#452b06"/>
-              <stop offset="50%" stop-color="#291903"/>
-              <stop offset="100%" stop-color="#1a1002"/>
-            </linearGradient>
-            <linearGradient id="skywaveGrad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.2"/>
-              <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.95"/>
-              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.2"/>
-            </linearGradient>
-          </defs>
-
-          <!-- Background (full square for iOS icon mask) -->
-          <rect width="512" height="512" fill="url(#chassisGrad)"/>
-
-          <!-- Subtle radio speaker grille dots in upper corners -->
-          <g fill="#334155" opacity="0.45">
-            <circle cx="72" cy="72" r="4"/><circle cx="92" cy="72" r="4"/><circle cx="112" cy="72" r="4"/>
-            <circle cx="72" cy="92" r="4"/><circle cx="92" cy="92" r="4"/><circle cx="112" cy="92" r="4"/>
-            <circle cx="400" cy="72" r="4"/><circle cx="420" cy="72" r="4"/><circle cx="440" cy="72" r="4"/>
-            <circle cx="400" cy="92" r="4"/><circle cx="420" cy="92" r="4"/><circle cx="440" cy="92" r="4"/>
-          </g>
-
-          <!-- Ionosphere Layer Curve -->
-          <path d="M 48 158 Q 256 64 464 158" fill="none" stroke="url(#skywaveGrad)" stroke-width="8" stroke-dasharray="14 10" stroke-linecap="round"/>
-          <text x="256" y="86" font-family="monospace" font-weight="700" font-size="22" fill="#7dd3fc" text-anchor="middle" letter-spacing="4" opacity="0.9">IONOSPHERE</text>
-
-          <!-- Skywave Bounce Arc (Transmitter -> Ionosphere -> PL-880) -->
-          <path d="M 102 238 Q 178 130 256 120 Q 334 130 410 238" fill="none" stroke="#fbbf24" stroke-width="10" stroke-linecap="round"/>
-          <circle cx="102" cy="238" r="10" fill="#fbbf24"/>
-          <circle cx="410" cy="238" r="10" fill="#38bdf8"/>
-          <circle cx="256" cy="120" r="9" fill="#fef08a"/>
-
-          <!-- Tecsun PL-880 Amber Backlit LCD Bezel -->
-          <rect x="46" y="256" width="420" height="196" rx="28" fill="#050811" stroke="#334155" stroke-width="4"/>
-          <rect x="58" y="268" width="396" height="172" rx="20" fill="url(#lcdBacklight)" stroke="#f59e0b" stroke-width="5"/>
-
-          <!-- LCD Top Status Indicators -->
-          <text x="84" y="302" font-family="monospace" font-weight="700" font-size="22" fill="#fbbf24" opacity="0.85">SW • 31m</text>
-          <text x="428" y="302" font-family="monospace" font-weight="700" font-size="22" fill="#fbbf24" text-anchor="end" opacity="0.85">AM SYNC</text>
-
-          <!-- Main Frequency Readout -->
-          <text x="242" y="388" font-family="monospace" font-weight="800" font-size="98" fill="#fbbf24" text-anchor="middle" letter-spacing="-2">9580</text>
-          <text x="428" y="388" font-family="monospace" font-weight="700" font-size="28" fill="#f59e0b" text-anchor="end">kHz</text>
-
-          <!-- Signal Strength Meter Bars at Bottom of LCD -->
-          <g fill="#fbbf24">
-            <rect x="84" y="410" width="24" height="12" rx="3"/>
-            <rect x="116" y="410" width="24" height="12" rx="3"/>
-            <rect x="148" y="410" width="24" height="12" rx="3"/>
-            <rect x="180" y="410" width="24" height="12" rx="3"/>
-            <rect x="212" y="410" width="24" height="12" rx="3"/>
-            <rect x="244" y="410" width="24" height="12" rx="3"/>
-            <rect x="276" y="410" width="24" height="12" rx="3"/>
-            <rect x="308" y="410" width="24" height="12" rx="3" opacity="0.35"/>
-            <rect x="340" y="410" width="24" height="12" rx="3" opacity="0.35"/>
-          </g>
-          <text x="428" y="421" font-family="monospace" font-weight="700" font-size="18" fill="#fbbf24" text-anchor="end" opacity="0.8">PL-880</text>
-        </svg>
-      `;
-
-      const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
-      const url = URL.createObjectURL(svgBlob);
-      const img = new Image();
-
-      img.onload = () => {
+      // Step 2a: Try same-origin CSV hosted right next to index.html on GitHub Pages (immune to CORS & VPN blocks)
+      const localRepoFiles = [`./sked-${season}.csv`, `./sked-latest.csv`];
+      for (const localPath of localRepoFiles) {
+        if (fetchedEntries) break;
         try {
-          const canvas = document.createElement('canvas');
-          canvas.width = 512;
-          canvas.height = 512;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, 512, 512);
-          const pngDataUrl = canvas.toDataURL('image/png');
-
-          const appleLink = document.getElementById('apple-touch-icon');
-          const favLink = document.getElementById('favicon-icon');
-          const modalImg = document.getElementById('modal-icon-preview');
-
-          if (appleLink) appleLink.href = pngDataUrl;
-          if (favLink) favLink.href = pngDataUrl;
-          if (modalImg) modalImg.src = pngDataUrl;
+          const text = await fetchWithTimeout(`${localPath}?t=${Date.now()}`, 6000);
+          if (text && text.includes(';') && text.length > 5000) {
+            const parsed = parseEiBiCsv(text);
+            if (parsed.length > 50) {
+              fetchedEntries = parsed;
+              loadedFromLocalRepo = true;
+              break;
+            }
+          }
         } catch (err) {
-          console.warn('Canvas icon render fallback:', err);
-        } finally {
-          URL.revokeObjectURL(url);
+          // Local repo CSV not uploaded yet; fall through to external proxies
         }
+      }
+
+      // Step 2b: Fall back to remote EiBi mirrors via CORS proxies
+      if (!fetchedEntries) {
+        const candidateUrls = [
+          `http://www.eibispace.de/dx/sked-${season}.csv`,
+          `http://www.eibispace.de/dx/sked-latest.csv`
+        ];
+
+        const proxies = [
+          (target) => `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
+          (target) => `https://corsproxy.io/?${encodeURIComponent(target)}`
+        ];
+
+        for (const rawUrl of candidateUrls) {
+          if (fetchedEntries) break;
+          for (const wrapProxy of proxies) {
+            try {
+              const text = await fetchWithTimeout(wrapProxy(rawUrl), 10000);
+              if (text && text.includes(';') && text.length > 5000) {
+                const parsed = parseEiBiCsv(text);
+                if (parsed.length > 50) {
+                  fetchedEntries = parsed;
+                  break;
+                }
+              }
+            } catch (err) {
+              // Try next proxy
+            }
+          }
+        }
+      }
+
+      refreshIcon.classList.remove('animate-spin');
+
+      if (fetchedEntries) {
+        state.schedule = fetchedEntries;
+        state.lastUpdated = Date.now();
+        state.dataSource = loadedFromLocalRepo
+          ? `EiBi ${season.toUpperCase()} (Repo)`
+          : `EiBi ${season.toUpperCase()} Live`;
+
+        try {
+          localStorage.setItem(CACHE_KEY_DATA, JSON.stringify(fetchedEntries));
+          localStorage.setItem(CACHE_KEY_META, JSON.stringify({
+            timestamp: state.lastUpdated,
+            season
+          }));
+        } catch (storageErr) {
+          console.warn('Could not persist schedule to localStorage:', storageErr);
+        }
+
+        updateDbBadge();
+        showStatusBanner(`Loaded ${fetchedEntries.length} English shortwave broadcasts (${season.toUpperCase()}). Saved for offline use.`, false);
+        setTimeout(hideStatusBanner, 3500);
+        renderCards();
+      } else {
+        updateDbBadge();
+        showStatusBanner('Offline or EiBi mirror unreachable — upload sked-b26.csv to GitHub or tap Load CSV.', false);
+      }
+    }
+
+    function handleLocalCsvFileUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      showStatusBanner(`Reading ${file.name}...`, true);
+      const reader = new FileReader();
+
+      reader.onload = (e) => {
+        try {
+          const text = String(e.target.result || '');
+          const parsed = parseEiBiCsv(text);
+          if (parsed.length > 20) {
+            state.schedule = parsed;
+            state.lastUpdated = Date.now();
+            state.dataSource = `EiBi ${state.seasonCode.toUpperCase()} (File)`;
+
+            try {
+              localStorage.setItem(CACHE_KEY_DATA, JSON.stringify(parsed));
+              localStorage.setItem(CACHE_KEY_META, JSON.stringify({
+                timestamp: state.lastUpdated,
+                season: state.seasonCode
+              }));
+            } catch (storageErr) {
+              console.warn('Could not persist uploaded CSV to localStorage:', storageErr);
+            }
+
+            updateDbBadge();
+            showStatusBanner(`Imported ${parsed.length} English broadcasts from ${file.name}. Saved offline.`, false);
+            setTimeout(hideStatusBanner, 3500);
+            renderCards();
+          } else {
+            showStatusBanner('Could not find valid EiBi English schedule rows in that file.', false);
+          }
+        } catch (err) {
+          showStatusBanner('Error parsing CSV file. Please choose a valid EiBi sked-*.csv file.', false);
+        } finally {
+          event.target.value = '';
+        }
+      };
+
+      reader.onerror = () => {
+        showStatusBanner('Failed to read selected file.', false);
+        event.target.value = '';
+      };
+
+      reader.readAsText(file, 'ISO-8859-1');
+    }
       };
       img.src = url;
     }
@@ -1626,9 +1634,9 @@
         state.sortBy = e.target.value;
         renderCards();
       });
-
-      // Refresh Database & Banner Dismiss
+      // Refresh Database, Local CSV Import & Banner Dismiss
       document.getElementById('refresh-db-btn').addEventListener('click', () => loadScheduleData(true));
+      document.getElementById('csv-file-input').addEventListener('change', handleLocalCsvFileUpload);
       document.getElementById('dismiss-banner-btn').addEventListener('click', hideStatusBanner);
 
       // Location Modal Controls
