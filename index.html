@@ -590,19 +590,21 @@
       const entries = [];
       for (const line of lines) {
         if (!line || line.startsWith('#') || line.startsWith(';')) continue;
+        const upperLine = line.toUpperCase();
+        if (!upperLine.includes('ENG')) continue;
+
         const parts = line.split(';');
-        if (parts.length < 7) continue;
+        if (parts.length < 6) continue;
         const freq = parseFloat(parts[0].trim());
+        if (Number.isNaN(freq) || freq < 1500 || freq > 30000) continue;
+
         const timeRange = (parts[1] || '').trim();
         const days = (parts[2] || '').trim();
         const target = (parts[3] || '').trim();
-        const lang = (parts[4] || '').trim().toUpperCase();
+        const langCol = (parts[4] || '').trim().toUpperCase();
         const station = (parts[5] || '').trim();
         const cty = (parts[6] || '').trim();
         const program = parts.slice(7).join(' • ').trim();
-
-        if (Number.isNaN(freq) || freq < 1500 || freq > 30000) continue;
-        if (!lang.includes('ENG')) continue;
 
         let start = '0000', stop = '2400';
         const m = timeRange.match(/(\d{4})\s*[-–]\s*(\d{4})/);
@@ -610,7 +612,7 @@
           start = m[1];
           stop = m[2];
         }
-        entries.push({ freq, start, stop, days, cty, lang, target, station, program });
+        entries.push({ freq, start, stop, days, cty, lang: langCol || 'ENG', target, station, program });
       }
       return entries;
     }
@@ -675,9 +677,9 @@
       for (const path of localCandidates) {
         try {
           const txt = await fetchWithTimeout(`${path}?t=${Date.now()}`, 6000);
-          if (txt && txt.includes(';') && txt.length > 2000) {
+          if (txt && txt.includes(';') && txt.length > 500) {
             const parsed = parseEiBiCsv(txt);
-            if (parsed.length > 20) {
+            if (parsed.length >= 5) {
               fetchedEntries = parsed;
               sourceLabel = 'EiBi B26 (GitHub Repo)';
               break;
@@ -700,9 +702,9 @@
           for (const wrap of proxies) {
             try {
               const txt = await fetchWithTimeout(wrap(u), 9000);
-              if (txt && txt.includes(';') && txt.length > 2000) {
+              if (txt && txt.includes(';') && txt.length > 500) {
                 const parsed = parseEiBiCsv(txt);
-                if (parsed.length > 20) {
+                if (parsed.length >= 5) {
                   fetchedEntries = parsed;
                   sourceLabel = 'EiBi B26 Live';
                   break;
