@@ -7,7 +7,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="PL-880 SWL" />
   <title>PL-880 SWL — Shortwave Program Guide</title>
-  <link id="apple-touch-icon-link" rel="apple-touch-icon" href="" />
+  <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="" />
+  <link id="favicon-link" rel="icon" type="image/png" href="" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -294,7 +295,7 @@
       { freq: 9475, start: '0000', stop: '2400', days: 'MoTuWeThFrSaSu', cty: 'USA', lang: 'ENG', target: 'NAm', station: 'WTWW Shortwave', program: 'WTWW Shortwave Programming' },
       { freq: 12160, start: '1200', stop: '2200', days: 'MoTuWeThFrSaSu', cty: 'USA', lang: 'ENG', target: 'NAm', station: 'WWCR Nashville', program: 'WWCR Transmitter 1 English' },
       { freq: 15825, start: '1300', stop: '2300', days: 'MoTuWeThFrSaSu', cty: 'USA', lang: 'ENG', target: 'NAm', station: 'WWCR Nashville', program: 'WWCR Transmitter 4 English' },
-      { freq: 13845, start: '0000', stop: '2400', days: 'MoTuWeThFrSaSu', cty: 'USA', target: 'NAm', station: 'WHRI World Harvest Radio', program: 'WHRI Cypress Creek English' },
+      { freq: 13845, start: '0000', stop: '2400', days: 'MoTuWeThFrSaSu', cty: 'USA', lang: 'ENG', target: 'NAm', station: 'WHRI World Harvest Radio', program: 'WHRI Cypress Creek English' },
       { freq: 15580, start: '1400', stop: '2200', days: 'MoTuWeThFrSaSu', cty: 'G', lang: 'ENG', target: 'NAm', station: 'BBC World Service', program: 'BBC World Service via Relay' },
       { freq: 17790, start: '1500', stop: '2100', days: 'MoTuWeThFrSaSu', cty: 'G', lang: 'ENG', target: 'Eu', station: 'BBC World Service', program: 'BBC World Service Europe & Atlantic' },
       { freq: 11815, start: '0600', stop: '1400', days: 'MoTuWeThFrSaSu', cty: 'AUS', lang: 'ENG', target: 'Oc', station: 'Reach Beyond Australia', program: 'Pacific & Oceania English Broadcast' },
@@ -316,35 +317,81 @@
       sortBy: 'signal'
     };
 
-    function generateAppIconDataUrl() {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-        <defs>
-          <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#0b1220"/>
-            <stop offset="100%" stop-color="#05080f"/>
-          </linearGradient>
-          <linearGradient id="lcd" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#2a1904"/>
-            <stop offset="100%" stop-color="#170d02"/>
-          </linearGradient>
-        </defs>
-        <rect width="256" height="256" rx="52" fill="url(#bg)"/>
-        <path d="M 32 104 Q 128 32 224 104" fill="none" stroke="#38bdf8" stroke-width="4" stroke-dasharray="7 6" opacity="0.75"/>
-        <path d="M 56 116 Q 128 60 200 116" fill="none" stroke="#f59e0b" stroke-width="3.5" opacity="0.85"/>
-        <circle cx="64" cy="112" r="6" fill="#38bdf8"/>
-        <circle cx="192" cy="112" r="6" fill="#10b981"/>
-        <rect x="28" y="128" width="200" height="92" rx="16" fill="url(#lcd)" stroke="#f59e0b" stroke-width="3.5"/>
-        <text x="128" y="182" text-anchor="middle" font-family="monospace" font-size="48" font-weight="800" fill="#fbbf24" letter-spacing="2">9580</text>
-        <text x="64" y="207" text-anchor="middle" font-family="monospace" font-size="14" font-weight="700" fill="#d97706">KHZ</text>
-        <text x="128" y="207" text-anchor="middle" font-family="monospace" font-size="13" font-weight="700" fill="#f59e0b">SWL • SSB</text>
-        <text x="192" y="207" text-anchor="middle" font-family="monospace" font-size="14" font-weight="700" fill="#d97706">31M</text>
-        <text x="128" y="34" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#94a3b8" letter-spacing="3">IONOSPHERE</text>
-      </svg>`;
-      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    function generatePngIconDataUrl() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 180;
+      canvas.height = 180;
+      const ctx = canvas.getContext('2d');
+
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, 180);
+      bgGrad.addColorStop(0, '#0b1220');
+      bgGrad.addColorStop(1, '#05080f');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, 180, 180);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('IONOSPHERE', 90, 22);
+
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([5, 4]);
+      ctx.globalAlpha = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(20, 74);
+      ctx.quadraticCurveTo(90, 24, 160, 74);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(38, 82);
+      ctx.quadraticCurveTo(90, 44, 142, 82);
+      ctx.stroke();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(44, 80, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(136, 80, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      const lcdGrad = ctx.createLinearGradient(0, 92, 0, 160);
+      lcdGrad.addColorStop(0, '#2a1904');
+      lcdGrad.addColorStop(1, '#170d02');
+      ctx.fillStyle = lcdGrad;
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(18, 92, 144, 68, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 34px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('9580', 90, 130);
+
+      ctx.fillStyle = '#d97706';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText('KHZ', 44, 149);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillText('SWL • SSB', 90, 149);
+      ctx.fillStyle = '#d97706';
+      ctx.fillText('31M', 136, 149);
+
+      return canvas.toDataURL('image/png');
     }
 
-    const iconUrl = generateAppIconDataUrl();
+    const iconUrl = generatePngIconDataUrl();
     document.getElementById('apple-touch-icon-link').href = iconUrl;
+    document.getElementById('favicon-link').href = iconUrl;
     document.getElementById('header-icon-img').src = iconUrl;
     document.getElementById('modal-icon-preview').src = iconUrl;
 
