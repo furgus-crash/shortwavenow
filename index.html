@@ -166,12 +166,16 @@
         </div>
       </div>
 
-      <!-- Search & Sort Bar -->
+      <!-- Search, ENG Toggle & Sort Bar -->
       <div class="flex flex-col sm:flex-row gap-2 pt-1">
         <div class="relative flex-1">
-          <input id="search-input" type="text" placeholder="Search station, country, language, or kHz (e.g. BBC, ENG, 9580)..."
+          <input id="search-input" type="text" placeholder="Search station, country, language, or kHz (e.g. BBC, 9580)..."
             class="w-full bg-obsidian border border-slate-800 focus:border-amber-500/60 rounded-xl px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none" />
         </div>
+        <button id="eng-only-btn" type="button" aria-pressed="false"
+          class="px-3.5 py-2 rounded-xl text-sm font-mono font-semibold border transition bg-obsidian hover:bg-slate-900 border-slate-800 text-slate-300 hover:text-white shrink-0">
+          ENG Only
+        </button>
         <select id="sort-select"
           class="bg-obsidian border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-amber-500/60">
           <option value="signal">Sort: Best Signal</option>
@@ -194,7 +198,7 @@
     <!-- Empty State -->
     <div id="empty-state" class="hidden bg-panel border border-slate-800 rounded-2xl p-8 text-center space-y-2">
       <p class="text-slate-300 font-medium">No matching shortwave broadcasts found for this filter & time window.</p>
-      <p class="text-xs text-slate-500">Try switching to <strong>All Broadcasts Worldwide</strong>, using <strong>Time Scrub</strong>, or tapping <strong>B26</strong> / <strong>Load CSV</strong> to load the full schedule.</p>
+      <p class="text-xs text-slate-500">Try turning off <strong>ENG Only</strong>, switching to <strong>All Broadcasts Worldwide</strong>, using <strong>Time Scrub</strong>, or tapping <strong>B26</strong> / <strong>Load CSV</strong>.</p>
     </div>
   </div>
 
@@ -311,6 +315,7 @@
       locName: 'Minneapolis, US',
       gpsActive: false,
       targetedOnly: true,
+      engOnly: false,
       windowMode: 'now',
       scrubHours: 0,
       search: '',
@@ -472,6 +477,11 @@
       return false;
     }
 
+    function isEnglishEntry(entry) {
+      const combined = `${entry.lang || ''} ${entry.program || ''}`.toUpperCase();
+      return /(?:^|[^A-Z])ENG(?:[^A-Z]|$)|\bENGLISH\b/.test(combined);
+    }
+
     function haversineMiles(lat1, lon1, lat2, lon2) {
       const toRad = d => d * Math.PI / 180;
       const R = 3958.8;
@@ -581,7 +591,6 @@
       return diff;
     }
 
-    // Parses EiBi shortwave broadcasts (1500-30000 kHz) and excludes MO utility/monitoring rows
     function parseEiBiCsv(csvText) {
       const lines = csvText.split(/\r?\n/);
       let totalLines = 0;
@@ -754,6 +763,7 @@
       let filtered = state.schedule.filter(entry => {
         if (!isActiveInWindow(entry, refDate)) return false;
         if (state.targetedOnly && !isTargetMatched(entry.target, beams)) return false;
+        if (state.engOnly && !isEnglishEntry(entry)) return false;
         if (q) {
           const countryName = decodeCountry(entry.cty).toLowerCase();
           const hay = `${entry.freq} ${entry.station} ${entry.program} ${entry.lang} ${entry.target} ${entry.cty} ${countryName}`.toLowerCase();
@@ -919,8 +929,21 @@
       render();
     }
 
+    function setEngOnly(enabled) {
+      state.engOnly = enabled;
+      const btn = document.getElementById('eng-only-btn');
+      btn.setAttribute('aria-pressed', String(enabled));
+      if (enabled) {
+        btn.className = 'px-3.5 py-2 rounded-xl text-sm font-mono font-semibold border transition bg-amber-500 text-slate-950 border-amber-400 shadow shrink-0';
+      } else {
+        btn.className = 'px-3.5 py-2 rounded-xl text-sm font-mono font-semibold border transition bg-obsidian hover:bg-slate-900 border-slate-800 text-slate-300 hover:text-white shrink-0';
+      }
+      render();
+    }
+
     document.getElementById('mode-targeted-btn').addEventListener('click', () => setTargetMode(true));
     document.getElementById('mode-worldwide-btn').addEventListener('click', () => setTargetMode(false));
+    document.getElementById('eng-only-btn').addEventListener('click', () => setEngOnly(!state.engOnly));
     document.getElementById('win-now-btn').addEventListener('click', () => setWindowMode('now'));
     document.getElementById('win-next-btn').addEventListener('click', () => setWindowMode('next'));
     document.getElementById('win-scrub-btn').addEventListener('click', () => setWindowMode('scrub'));
