@@ -261,8 +261,8 @@
   </div>
 
   <script>
-    const CACHE_KEY_DATA = 'pl880_eibi_eng_v3';
-    const CACHE_KEY_META = 'pl880_eibi_meta_v3';
+    const CACHE_KEY_DATA = 'pl880_eibi_eng_v4';
+    const CACHE_KEY_META = 'pl880_eibi_meta_v4';
     const CACHE_KEY_LOC = 'pl880_gps_loc_v1';
 
     const ITU_COUNTRIES = {
@@ -581,74 +581,51 @@
       return diff;
     }
 
-    // Dynamically maps EiBi header columns (e.g., kHz;Time(UTC);Days;ITU;Station;Lng;Target;Remarks;...)
-    function detectColumnMap(headerLine) {
-      const defaults = { freq: 0, time: 1, days: 2, itu: 3, station: 4, lng: 5, target: 6, remarks: 7 };
-      if (!headerLine) return defaults;
-      const cols = headerLine.split(';').map(c => c.split(':')[0].trim().toLowerCase());
-      if (!cols.some(c => c.includes('khz') || c.includes('time') || c.includes('station'))) {
-        return defaults;
-      }
-      const findIdx = (patterns, fallback) => {
-        for (const p of patterns) {
-          const i = cols.findIndex(c => c.includes(p));
-          if (i !== -1) return i;
-        }
-        return fallback;
-      };
-      return {
-        freq: findIdx(['khz', 'freq'], 0),
-        time: findIdx(['time', 'utc'], 1),
-        days: findIdx(['day'], 2),
-        itu: findIdx(['itu', 'cty', 'country'], 3),
-        station: findIdx(['station', 'st', 'name'], 4),
-        lng: findIdx(['lng', 'lang', 'language'], 5),
-        target: findIdx(['target', 'tgt', 'beam', 'area'], 6),
-        remarks: findIdx(['remark', 'rem', 'prog', 'note'], 7)
-      };
-    }
-
     function parseEiBiCsv(csvText) {
       const lines = csvText.split(/\r?\n/);
-      let colMap = detectColumnMap('');
-      let headerDetected = false;
       let totalLines = 0;
       let engCandidates = 0;
       const entries = [];
+      let sampleEngLine = '';
 
       for (const rawLine of lines) {
         const line = rawLine.trim();
         if (!line) continue;
         totalLines++;
 
-        if (!headerDetected && (line.toLowerCase().startsWith('khz;') || line.toLowerCase().includes('time(utc)'))) {
-          colMap = detectColumnMap(line);
-          headerDetected = true;
+        if (line.toLowerCase().startsWith('khz;') || line.toLowerCase().includes('time(utc)')) {
           continue;
         }
-
         if (line.startsWith('#') || line.startsWith(';')) continue;
-        const parts = rawLine.split(';');
-        const minCols = Math.max(colMap.freq, colMap.time, colMap.itu, colMap.station, colMap.lng, colMap.target) + 1;
-        if (parts.length < minCols) continue;
 
-        const freq = parseFloat((parts[colMap.freq] || '').trim());
+        const upper = line.toUpperCase();
+        if (!upper.includes('ENG')) continue;
+        engCandidates++;
+        if (!sampleEngLine) sampleEngLine = line.slice(0, 110);
+
+        const parts = rawLine.split(';');
+        if (parts.length < 4) continue;
+
+        const freq = parseFloat((parts[0] || '').trim());
         if (Number.isNaN(freq) || freq < 1500 || freq > 30000) continue;
 
-        const timeRange = (parts[colMap.time] || '').trim();
-        const days = (parts[colMap.days] || '').trim();
-        const cty = (parts[colMap.itu] || '').trim();
-        const station = (parts[colMap.station] || '').trim();
-        const lang = (parts[colMap.lng] || '').trim().toUpperCase();
-        const target = (parts[colMap.target] || '').trim();
-        const remarks = parts.slice(colMap.remarks).join(' • ').trim();
+        const timeRange = (parts[1] || '').trim();
+        const days = (parts[2] || '').trim();
 
-        const isEng = lang === 'ENG' || lang.startsWith('ENG/') || lang.endsWith('/ENG') || lang.split(/[/,\s]+/).includes('ENG');
-        if (!isEng) continue;
-        engCandidates++;
+        // Find non-empty text fields after col 2 to locate country/station/target/remarks
+        const nonEmptyAfter2 = [];
+        for (let i = 3; i < parts.length; i++) {
+          const val = (parts[i] || '').trim();
+          if (val) nonEmptyAfter2.push({ idx: i, val });
+        }
+
+        const cty = (nonEmptyAfter2[0] && nonEmptyAfter2[0].val) || '';
+        const station = (nonEmptyAfter2[1] && nonEmptyAfter2[1].val) || 'Shortwave Station';
+        const target = (nonEmptyAfter2[2] && nonEmptyAfter2[2].val) || '';
+        const program = nonEmptyAfter2.slice(3).map(x => x.val).join(' • ') || `${station} English Broadcast`;
 
         const stUpper = station.toUpperCase();
-        if (!station || stUpper === 'MO' || stUpper === 'TIME' || stUpper === 'CW' || stUpper === 'RTTY') continue;
+        if (stUpper === 'MO' || stUpper === 'CW' || stUpper === 'RTTY' || stUpper === 'FAX') continue;
 
         let start = '0000', stop = '2400';
         const m = timeRange.match(/(\d{4})\s*[-–]\s*(\d{4})/);
@@ -657,8 +634,7 @@
           stop = m[2];
         }
 
-        const program = remarks || `${station} English Broadcast`;
-        entries.push({ freq, start, stop, days, cty, lang, target, station, program });
+        entries.push({ freq, start, stop, days, cty, lang: 'ENG', target, station, program });
       }
 
       return {
@@ -667,7 +643,7 @@
           totalLines,
           engCandidates,
           accepted: entries.length,
-          mapSummary: `kHz=${colMap.freq},Time=${colMap.time},ITU=${colMap.itu},St=${colMap.station},Lng=${colMap.lng},Tgt=${colMap.target}`
+          sampleEngLine
         }
       };
     }
@@ -723,54 +699,22 @@
       const season = 'b26';
       const refreshIcon = document.getElementById('refresh-icon');
       refreshIcon.classList.add('animate-spin');
-      showStatusBanner('Loading EiBi B26 English schedule from repository & mirrors...', false);
+      showStatusBanner('Loading EiBi B26 English schedule from repository...', false);
 
       let fetchedEntries = null;
       let sourceLabel = '';
-      const diagNotes = [];
+      let diagInfo = null;
 
-      const localCandidates = [`./sked-${season}.csv`, './sked-latest.csv'];
-      for (const path of localCandidates) {
-        try {
-          const txt = await fetchWithTimeout(`${path}?t=${Date.now()}`, 6000);
-          const { entries: parsed, diag } = parseEiBiCsv(txt || '');
-          diagNotes.push(`${path}: ${txt.length}B, lines=${diag.totalLines}, ENG=${diag.engCandidates}, kept=${diag.accepted} [${diag.mapSummary}]`);
-          if (parsed.length >= 5) {
-            fetchedEntries = parsed;
-            sourceLabel = 'EiBi B26 (GitHub Repo)';
-            break;
-          }
-        } catch (e) {
-          diagNotes.push(`${path}: ${e && e.message ? e.message : 'fetch error'}`);
+      try {
+        const txt = await fetchWithTimeout(`./sked-${season}.csv?t=${Date.now()}`, 8000);
+        const { entries: parsed, diag } = parseEiBiCsv(txt || '');
+        diagInfo = diag;
+        if (parsed.length >= 1) {
+          fetchedEntries = parsed;
+          sourceLabel = 'EiBi B26 (GitHub Repo)';
         }
-      }
-
-      if (!fetchedEntries) {
-        const targets = [
-          `http://www.eibispace.de/dx/sked-${season}.csv`,
-          'http://www.eibispace.de/dx/sked-latest.csv'
-        ];
-        const proxies = [
-          u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-          u => `https://corsproxy.io/?${encodeURIComponent(u)}`
-        ];
-        for (const u of targets) {
-          if (fetchedEntries) break;
-          for (const wrap of proxies) {
-            try {
-              const txt = await fetchWithTimeout(wrap(u), 9000);
-              const { entries: parsed, diag } = parseEiBiCsv(txt || '');
-              diagNotes.push(`mirror: ${txt.length}B, ENG=${diag.engCandidates}, kept=${diag.accepted}`);
-              if (parsed.length >= 5) {
-                fetchedEntries = parsed;
-                sourceLabel = 'EiBi B26 Live';
-                break;
-              }
-            } catch (e) {
-              diagNotes.push(`mirror: ${e && e.message ? e.message : 'error'}`);
-            }
-          }
-        }
+      } catch (e) {
+        diagInfo = { error: e && e.message ? e.message : 'fetch error' };
       }
 
       refreshIcon.classList.remove('animate-spin');
@@ -783,12 +727,15 @@
           localStorage.setItem(CACHE_KEY_META, JSON.stringify({ source: sourceLabel, ts: Date.now() }));
         } catch (e) {}
         updateDbBadge();
-        const latestDiag = diagNotes[0] ? ` • ${diagNotes[0]}` : '';
-        showStatusBanner(`Loaded ${fetchedEntries.length} English shortwave entries (${sourceLabel})${latestDiag}.`, false);
+        const extra = diagInfo && diagInfo.sampleEngLine ? ` • Sample: ${diagInfo.sampleEngLine}` : '';
+        showStatusBanner(`Loaded ${fetchedEntries.length} English entries (${sourceLabel})${extra}`, false);
       } else {
         state.dataSource = 'Built-in Core Guide';
         updateDbBadge();
-        showStatusBanner(`Built-in guide fallback — ${diagNotes.join(' | ')}`, true);
+        const detail = diagInfo && diagInfo.error
+          ? diagInfo.error
+          : `lines=${diagInfo.totalLines}, ENG=${diagInfo.engCandidates}, kept=${diagInfo.accepted}`;
+        showStatusBanner(`Built-in guide fallback — ${detail}`, true);
       }
       render();
     }
@@ -1029,10 +976,10 @@
             localStorage.setItem(CACHE_KEY_META, JSON.stringify({ source: state.dataSource, ts: Date.now() }));
           } catch (err) {}
           updateDbBadge();
-          showStatusBanner(`Imported ${parsed.length} of ${diag.engCandidates} ENG rows from ${file.name} [${diag.mapSummary}].`, false);
+          showStatusBanner(`Imported ${parsed.length} English entries from ${file.name}.`, false);
           render();
         } else {
-          showStatusBanner(`No valid English entries found in ${file.name} (lines=${diag.totalLines}, ENG=${diag.engCandidates}, [${diag.mapSummary}]).`, true);
+          showStatusBanner(`No valid English entries found in ${file.name} (lines=${diag.totalLines}, ENG=${diag.engCandidates}).`, true);
         }
       };
       reader.readAsText(file);
