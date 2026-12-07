@@ -67,7 +67,7 @@
           <div>
             <div class="flex items-center gap-2">
               <span class="font-bold tracking-tight text-lg text-white">PL-880 SWL</span>
-              <span class="text-[11px] font-mono uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">ENG</span>
+              <span class="text-[11px] font-mono uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">SWL</span>
             </div>
             <p class="text-xs text-slate-400">Shortwave Program Guide • Tap icon for setup</p>
           </div>
@@ -132,7 +132,7 @@
         </button>
         <button id="mode-worldwide-btn" type="button"
           class="py-2 px-3 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-300 hover:text-white">
-          <span>All English Worldwide</span>
+          <span>All Broadcasts Worldwide</span>
         </button>
       </div>
 
@@ -169,7 +169,7 @@
       <!-- Search & Sort Bar -->
       <div class="flex flex-col sm:flex-row gap-2 pt-1">
         <div class="relative flex-1">
-          <input id="search-input" type="text" placeholder="Search station, country, or kHz (e.g. BBC, 9580)..."
+          <input id="search-input" type="text" placeholder="Search station, country, language, or kHz (e.g. BBC, ENG, 9580)..."
             class="w-full bg-obsidian border border-slate-800 focus:border-amber-500/60 rounded-xl px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none" />
         </div>
         <select id="sort-select"
@@ -193,8 +193,8 @@
 
     <!-- Empty State -->
     <div id="empty-state" class="hidden bg-panel border border-slate-800 rounded-2xl p-8 text-center space-y-2">
-      <p class="text-slate-300 font-medium">No matching English shortwave broadcasts found for this filter & time window.</p>
-      <p class="text-xs text-slate-500">Try switching to <strong>All English Worldwide</strong>, using <strong>Time Scrub</strong>, or tapping <strong>B26</strong> / <strong>Load CSV</strong> to load the full schedule.</p>
+      <p class="text-slate-300 font-medium">No matching shortwave broadcasts found for this filter & time window.</p>
+      <p class="text-xs text-slate-500">Try switching to <strong>All Broadcasts Worldwide</strong>, using <strong>Time Scrub</strong>, or tapping <strong>B26</strong> / <strong>Load CSV</strong> to load the full schedule.</p>
     </div>
   </div>
 
@@ -261,8 +261,8 @@
   </div>
 
   <script>
-    const CACHE_KEY_DATA = 'pl880_eibi_eng_v4';
-    const CACHE_KEY_META = 'pl880_eibi_meta_v4';
+    const CACHE_KEY_DATA = 'pl880_eibi_sw_v5';
+    const CACHE_KEY_META = 'pl880_eibi_meta_v5';
     const CACHE_KEY_LOC = 'pl880_gps_loc_v1';
 
     const ITU_COUNTRIES = {
@@ -581,12 +581,12 @@
       return diff;
     }
 
+    // Parses EiBi shortwave broadcasts (1500-30000 kHz) and excludes MO utility/monitoring rows
     function parseEiBiCsv(csvText) {
       const lines = csvText.split(/\r?\n/);
       let totalLines = 0;
-      let engCandidates = 0;
+      let skippedMo = 0;
       const entries = [];
-      let sampleEngLine = '';
 
       for (const rawLine of lines) {
         const line = rawLine.trim();
@@ -598,11 +598,6 @@
         }
         if (line.startsWith('#') || line.startsWith(';')) continue;
 
-        const upper = line.toUpperCase();
-        if (!upper.includes('ENG')) continue;
-        engCandidates++;
-        if (!sampleEngLine) sampleEngLine = line.slice(0, 110);
-
         const parts = rawLine.split(';');
         if (parts.length < 4) continue;
 
@@ -611,21 +606,18 @@
 
         const timeRange = (parts[1] || '').trim();
         const days = (parts[2] || '').trim();
-
-        // Find non-empty text fields after col 2 to locate country/station/target/remarks
-        const nonEmptyAfter2 = [];
-        for (let i = 3; i < parts.length; i++) {
-          const val = (parts[i] || '').trim();
-          if (val) nonEmptyAfter2.push({ idx: i, val });
-        }
-
-        const cty = (nonEmptyAfter2[0] && nonEmptyAfter2[0].val) || '';
-        const station = (nonEmptyAfter2[1] && nonEmptyAfter2[1].val) || 'Shortwave Station';
-        const target = (nonEmptyAfter2[2] && nonEmptyAfter2[2].val) || '';
-        const program = nonEmptyAfter2.slice(3).map(x => x.val).join(' • ') || `${station} English Broadcast`;
+        const cty = (parts[3] || '').trim();
+        const station = (parts[4] || '').trim() || 'Shortwave Station';
+        const lang = (parts[5] || '').trim();
+        const target = (parts[6] || '').trim();
+        const remarks = parts.slice(7).join(' • ').trim();
 
         const stUpper = station.toUpperCase();
-        if (stUpper === 'MO' || stUpper === 'CW' || stUpper === 'RTTY' || stUpper === 'FAX') continue;
+        const lngUpper = lang.toUpperCase();
+        if (stUpper === 'MO' || lngUpper === 'MO' || stUpper === 'CW' || stUpper === 'RTTY' || stUpper === 'FAX') {
+          skippedMo++;
+          continue;
+        }
 
         let start = '0000', stop = '2400';
         const m = timeRange.match(/(\d{4})\s*[-–]\s*(\d{4})/);
@@ -634,17 +626,17 @@
           stop = m[2];
         }
 
-        entries.push({ freq, start, stop, days, cty, lang: 'ENG', target, station, program });
+        const programParts = [];
+        if (lang) programParts.push(lang);
+        if (remarks) programParts.push(remarks);
+        const program = programParts.join(' • ') || `${station} Shortwave Broadcast`;
+
+        entries.push({ freq, start, stop, days, cty, lang, target, station, program });
       }
 
       return {
         entries,
-        diag: {
-          totalLines,
-          engCandidates,
-          accepted: entries.length,
-          sampleEngLine
-        }
+        diag: { totalLines, skippedMo, accepted: entries.length }
       };
     }
 
@@ -699,7 +691,7 @@
       const season = 'b26';
       const refreshIcon = document.getElementById('refresh-icon');
       refreshIcon.classList.add('animate-spin');
-      showStatusBanner('Loading EiBi B26 English schedule from repository...', false);
+      showStatusBanner('Loading EiBi B26 shortwave schedule from repository...', false);
 
       let fetchedEntries = null;
       let sourceLabel = '';
@@ -709,7 +701,7 @@
         const txt = await fetchWithTimeout(`./sked-${season}.csv?t=${Date.now()}`, 8000);
         const { entries: parsed, diag } = parseEiBiCsv(txt || '');
         diagInfo = diag;
-        if (parsed.length >= 1) {
+        if (parsed.length > 0) {
           fetchedEntries = parsed;
           sourceLabel = 'EiBi B26 (GitHub Repo)';
         }
@@ -727,14 +719,11 @@
           localStorage.setItem(CACHE_KEY_META, JSON.stringify({ source: sourceLabel, ts: Date.now() }));
         } catch (e) {}
         updateDbBadge();
-        const extra = diagInfo && diagInfo.sampleEngLine ? ` • Sample: ${diagInfo.sampleEngLine}` : '';
-        showStatusBanner(`Loaded ${fetchedEntries.length} English entries (${sourceLabel})${extra}`, false);
+        showStatusBanner(`Loaded ${fetchedEntries.length} shortwave broadcasts from ${sourceLabel} (excluded ${diagInfo.skippedMo} MO/utility entries).`, false);
       } else {
         state.dataSource = 'Built-in Core Guide';
         updateDbBadge();
-        const detail = diagInfo && diagInfo.error
-          ? diagInfo.error
-          : `lines=${diagInfo.totalLines}, ENG=${diagInfo.engCandidates}, kept=${diagInfo.accepted}`;
+        const detail = diagInfo && diagInfo.error ? diagInfo.error : `lines=${diagInfo.totalLines}, kept=0`;
         showStatusBanner(`Built-in guide fallback — ${detail}`, true);
       }
       render();
@@ -767,7 +756,7 @@
         if (state.targetedOnly && !isTargetMatched(entry.target, beams)) return false;
         if (q) {
           const countryName = decodeCountry(entry.cty).toLowerCase();
-          const hay = `${entry.freq} ${entry.station} ${entry.program} ${entry.target} ${entry.cty} ${countryName}`.toLowerCase();
+          const hay = `${entry.freq} ${entry.station} ${entry.program} ${entry.lang} ${entry.target} ${entry.cty} ${countryName}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -976,10 +965,10 @@
             localStorage.setItem(CACHE_KEY_META, JSON.stringify({ source: state.dataSource, ts: Date.now() }));
           } catch (err) {}
           updateDbBadge();
-          showStatusBanner(`Imported ${parsed.length} English entries from ${file.name}.`, false);
+          showStatusBanner(`Imported ${parsed.length} shortwave broadcasts from ${file.name} (excluded ${diag.skippedMo} MO/utility entries).`, false);
           render();
         } else {
-          showStatusBanner(`No valid English entries found in ${file.name} (lines=${diag.totalLines}, ENG=${diag.engCandidates}).`, true);
+          showStatusBanner(`No valid shortwave entries found in ${file.name} (lines=${diag.totalLines}).`, true);
         }
       };
       reader.readAsText(file);
