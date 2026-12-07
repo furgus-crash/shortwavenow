@@ -261,8 +261,8 @@
   </div>
 
   <script>
-    const CACHE_KEY_DATA = 'pl880_eibi_eng_v1';
-    const CACHE_KEY_META = 'pl880_eibi_meta_v1';
+    const CACHE_KEY_DATA = 'pl880_eibi_eng_v2';
+    const CACHE_KEY_META = 'pl880_eibi_meta_v2';
     const CACHE_KEY_LOC = 'pl880_gps_loc_v1';
 
     const ITU_COUNTRIES = {
@@ -571,7 +571,7 @@
     }
 
     function getRemainingMinutes(stopHhmm, refDate) {
-      const sMin = parseHhmmToMinutes(entryStartFallback(stopHhmm));
+      const sMin = parseHhmmToMinutes('0000');
       const eMin = parseHhmmToMinutes(stopHhmm);
       if (eMin === null || (sMin === 0 && (eMin === 0 || eMin === 1440))) return null;
       const nowMin = refDate.getUTCHours() * 60 + refDate.getUTCMinutes();
@@ -581,30 +581,30 @@
       return diff;
     }
 
-    function entryStartFallback(stopHhmm) {
-      return stopHhmm === '2400' ? '0000' : '0000';
-    }
-
+    // EiBi layout: kHz;Time(UTC);Days;ITU;Station;Lng;Target;Remarks;P;Start;Stop
     function parseEiBiCsv(csvText) {
       const lines = csvText.split(/\r?\n/);
       const entries = [];
       for (const line of lines) {
         if (!line || line.startsWith('#') || line.startsWith(';')) continue;
-        const upperLine = line.toUpperCase();
-        if (!upperLine.includes('ENG')) continue;
-
         const parts = line.split(';');
-        if (parts.length < 6) continue;
+        if (parts.length < 7) continue;
+
         const freq = parseFloat(parts[0].trim());
         if (Number.isNaN(freq) || freq < 1500 || freq > 30000) continue;
 
         const timeRange = (parts[1] || '').trim();
         const days = (parts[2] || '').trim();
-        const target = (parts[3] || '').trim();
-        const langCol = (parts[4] || '').trim().toUpperCase();
-        const station = (parts[5] || '').trim();
-        const cty = (parts[6] || '').trim();
-        const program = parts.slice(7).join(' • ').trim();
+        const cty = (parts[3] || '').trim();
+        const station = (parts[4] || '').trim();
+        const lang = (parts[5] || '').trim().toUpperCase();
+        const target = (parts[6] || '').trim();
+        const remarks = parts.slice(7).join(' • ').trim();
+
+        // Filter to English broadcasts and exclude monitoring/utility entries ("MO")
+        const isEng = lang === 'ENG' || lang.startsWith('ENG/') || lang.endsWith('/ENG') || lang.includes('ENG');
+        if (!isEng) continue;
+        if (!station || station.toUpperCase() === 'MO' || station.toUpperCase() === 'TIME') continue;
 
         let start = '0000', stop = '2400';
         const m = timeRange.match(/(\d{4})\s*[-–]\s*(\d{4})/);
@@ -612,7 +612,9 @@
           start = m[1];
           stop = m[2];
         }
-        entries.push({ freq, start, stop, days, cty, lang: langCol || 'ENG', target, station, program });
+
+        const program = remarks || `${station} English Broadcast`;
+        entries.push({ freq, start, stop, days, cty, lang, target, station, program });
       }
       return entries;
     }
@@ -822,7 +824,7 @@
                     <span>Beam: <strong class="text-slate-300">${item.target || 'Global'}</strong></span>
                   </div>
                   <h3 class="font-bold text-base text-white truncate">${item.station}</h3>
-                  <p class="text-xs text-slate-400 line-clamp-2">${item.program || 'English Shortwave Broadcast'}</p>
+                  <p class="text-xs text-slate-400 line-clamp-2">${item.program}</p>
                 </div>
               </div>
             </div>
