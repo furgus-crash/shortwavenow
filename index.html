@@ -261,8 +261,8 @@
   </div>
 
   <script>
-    const CACHE_KEY_DATA = 'pl880_eibi_eng_v2';
-    const CACHE_KEY_META = 'pl880_eibi_meta_v2';
+    const CACHE_KEY_DATA = 'pl880_eibi_eng_v3';
+    const CACHE_KEY_META = 'pl880_eibi_meta_v3';
     const CACHE_KEY_LOC = 'pl880_gps_loc_v1';
 
     const ITU_COUNTRIES = {
@@ -581,30 +581,74 @@
       return diff;
     }
 
-    // EiBi layout: kHz;Time(UTC);Days;ITU;Station;Lng;Target;Remarks;P;Start;Stop
+    // Dynamically maps EiBi header columns (e.g., kHz;Time(UTC);Days;ITU;Station;Lng;Target;Remarks;...)
+    function detectColumnMap(headerLine) {
+      const defaults = { freq: 0, time: 1, days: 2, itu: 3, station: 4, lng: 5, target: 6, remarks: 7 };
+      if (!headerLine) return defaults;
+      const cols = headerLine.split(';').map(c => c.split(':')[0].trim().toLowerCase());
+      if (!cols.some(c => c.includes('khz') || c.includes('time') || c.includes('station'))) {
+        return defaults;
+      }
+      const findIdx = (patterns, fallback) => {
+        for (const p of patterns) {
+          const i = cols.findIndex(c => c.includes(p));
+          if (i !== -1) return i;
+        }
+        return fallback;
+      };
+      return {
+        freq: findIdx(['khz', 'freq'], 0),
+        time: findIdx(['time', 'utc'], 1),
+        days: findIdx(['day'], 2),
+        itu: findIdx(['itu', 'cty', 'country'], 3),
+        station: findIdx(['station', 'st', 'name'], 4),
+        lng: findIdx(['lng', 'lang', 'language'], 5),
+        target: findIdx(['target', 'tgt', 'beam', 'area'], 6),
+        remarks: findIdx(['remark', 'rem', 'prog', 'note'], 7)
+      };
+    }
+
     function parseEiBiCsv(csvText) {
       const lines = csvText.split(/\r?\n/);
+      let colMap = detectColumnMap('');
+      let headerDetected = false;
+      let totalLines = 0;
+      let engCandidates = 0;
       const entries = [];
-      for (const line of lines) {
-        if (!line || line.startsWith('#') || line.startsWith(';')) continue;
-        const parts = line.split(';');
-        if (parts.length < 7) continue;
 
-        const freq = parseFloat(parts[0].trim());
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+        totalLines++;
+
+        if (!headerDetected && (line.toLowerCase().startsWith('khz;') || line.toLowerCase().includes('time(utc)'))) {
+          colMap = detectColumnMap(line);
+          headerDetected = true;
+          continue;
+        }
+
+        if (line.startsWith('#') || line.startsWith(';')) continue;
+        const parts = rawLine.split(';');
+        const minCols = Math.max(colMap.freq, colMap.time, colMap.itu, colMap.station, colMap.lng, colMap.target) + 1;
+        if (parts.length < minCols) continue;
+
+        const freq = parseFloat((parts[colMap.freq] || '').trim());
         if (Number.isNaN(freq) || freq < 1500 || freq > 30000) continue;
 
-        const timeRange = (parts[1] || '').trim();
-        const days = (parts[2] || '').trim();
-        const cty = (parts[3] || '').trim();
-        const station = (parts[4] || '').trim();
-        const lang = (parts[5] || '').trim().toUpperCase();
-        const target = (parts[6] || '').trim();
-        const remarks = parts.slice(7).join(' • ').trim();
+        const timeRange = (parts[colMap.time] || '').trim();
+        const days = (parts[colMap.days] || '').trim();
+        const cty = (parts[colMap.itu] || '').trim();
+        const station = (parts[colMap.station] || '').trim();
+        const lang = (parts[colMap.lng] || '').trim().toUpperCase();
+        const target = (parts[colMap.target] || '').trim();
+        const remarks = parts.slice(colMap.remarks).join(' • ').trim();
 
-        // Filter to English broadcasts and exclude monitoring/utility entries ("MO")
-        const isEng = lang === 'ENG' || lang.startsWith('ENG/') || lang.endsWith('/ENG') || lang.includes('ENG');
+        const isEng = lang === 'ENG' || lang.startsWith('ENG/') || lang.endsWith('/ENG') || lang.split(/[/,\s]+/).includes('ENG');
         if (!isEng) continue;
-        if (!station || station.toUpperCase() === 'MO' || station.toUpperCase() === 'TIME') continue;
+        engCandidates++;
+
+        const stUpper = station.toUpperCase();
+        if (!station || stUpper === 'MO' || stUpper === 'TIME' || stUpper === 'CW' || stUpper === 'RTTY') continue;
 
         let start = '0000', stop = '2400';
         const m = timeRange.match(/(\d{4})\s*[-–]\s*(\d{4})/);
@@ -616,7 +660,16 @@
         const program = remarks || `${station} English Broadcast`;
         entries.push({ freq, start, stop, days, cty, lang, target, station, program });
       }
-      return entries;
+
+      return {
+        entries,
+        diag: {
+          totalLines,
+          engCandidates,
+          accepted: entries.length,
+          mapSummary: `kHz=${colMap.freq},Time=${colMap.time},ITU=${colMap.itu},St=${colMap.station},Lng=${colMap.lng},Tgt=${colMap.target}`
+        }
+      };
     }
 
     function showStatusBanner(msg, isWarning = true) {
@@ -674,20 +727,22 @@
 
       let fetchedEntries = null;
       let sourceLabel = '';
+      const diagNotes = [];
 
       const localCandidates = [`./sked-${season}.csv`, './sked-latest.csv'];
       for (const path of localCandidates) {
         try {
           const txt = await fetchWithTimeout(`${path}?t=${Date.now()}`, 6000);
-          if (txt && txt.includes(';') && txt.length > 500) {
-            const parsed = parseEiBiCsv(txt);
-            if (parsed.length >= 5) {
-              fetchedEntries = parsed;
-              sourceLabel = 'EiBi B26 (GitHub Repo)';
-              break;
-            }
+          const { entries: parsed, diag } = parseEiBiCsv(txt || '');
+          diagNotes.push(`${path}: ${txt.length}B, lines=${diag.totalLines}, ENG=${diag.engCandidates}, kept=${diag.accepted} [${diag.mapSummary}]`);
+          if (parsed.length >= 5) {
+            fetchedEntries = parsed;
+            sourceLabel = 'EiBi B26 (GitHub Repo)';
+            break;
           }
-        } catch (e) {}
+        } catch (e) {
+          diagNotes.push(`${path}: ${e && e.message ? e.message : 'fetch error'}`);
+        }
       }
 
       if (!fetchedEntries) {
@@ -704,15 +759,16 @@
           for (const wrap of proxies) {
             try {
               const txt = await fetchWithTimeout(wrap(u), 9000);
-              if (txt && txt.includes(';') && txt.length > 500) {
-                const parsed = parseEiBiCsv(txt);
-                if (parsed.length >= 5) {
-                  fetchedEntries = parsed;
-                  sourceLabel = 'EiBi B26 Live';
-                  break;
-                }
+              const { entries: parsed, diag } = parseEiBiCsv(txt || '');
+              diagNotes.push(`mirror: ${txt.length}B, ENG=${diag.engCandidates}, kept=${diag.accepted}`);
+              if (parsed.length >= 5) {
+                fetchedEntries = parsed;
+                sourceLabel = 'EiBi B26 Live';
+                break;
               }
-            } catch (e) {}
+            } catch (e) {
+              diagNotes.push(`mirror: ${e && e.message ? e.message : 'error'}`);
+            }
           }
         }
       }
@@ -727,11 +783,12 @@
           localStorage.setItem(CACHE_KEY_META, JSON.stringify({ source: sourceLabel, ts: Date.now() }));
         } catch (e) {}
         updateDbBadge();
-        showStatusBanner(`Loaded ${fetchedEntries.length} English shortwave entries (${sourceLabel}).`, false);
+        const latestDiag = diagNotes[0] ? ` • ${diagNotes[0]}` : '';
+        showStatusBanner(`Loaded ${fetchedEntries.length} English shortwave entries (${sourceLabel})${latestDiag}.`, false);
       } else {
         state.dataSource = 'Built-in Core Guide';
         updateDbBadge();
-        showStatusBanner('Could not reach live EiBi schedule — showing built-in English core guide. Tap Load CSV or upload sked-b26.csv to GitHub.', true);
+        showStatusBanner(`Built-in guide fallback — ${diagNotes.join(' | ')}`, true);
       }
       render();
     }
@@ -963,7 +1020,7 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        const parsed = parseEiBiCsv(String(reader.result || ''));
+        const { entries: parsed, diag } = parseEiBiCsv(String(reader.result || ''));
         if (parsed.length > 0) {
           state.schedule = parsed;
           state.dataSource = `Local CSV (${file.name})`;
@@ -972,10 +1029,10 @@
             localStorage.setItem(CACHE_KEY_META, JSON.stringify({ source: state.dataSource, ts: Date.now() }));
           } catch (err) {}
           updateDbBadge();
-          showStatusBanner(`Imported ${parsed.length} English entries from ${file.name}.`, false);
+          showStatusBanner(`Imported ${parsed.length} of ${diag.engCandidates} ENG rows from ${file.name} [${diag.mapSummary}].`, false);
           render();
         } else {
-          showStatusBanner('No valid English entries found in that CSV file.', true);
+          showStatusBanner(`No valid English entries found in ${file.name} (lines=${diag.totalLines}, ENG=${diag.engCandidates}, [${diag.mapSummary}]).`, true);
         }
       };
       reader.readAsText(file);
